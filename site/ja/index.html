@@ -15,7 +15,7 @@
 <p class="lead">それぞれの主張を何が支えているかを、LaTeXの中に書きます。すると、論文をプログラムのように実行できます。Ronriが解析を動かし、数値を照合し、どの結論がまだ成り立つかを示します。</p>
 <p class="go"><a href="../try/">ブラウザで試す</a><a href="#install">インストール</a></p>
 <p class="small">インストールも登録も不要です。論文はブラウザの中だけに保存され、送信されません。<b>Add Examples</b>を押して<b>sleep-broken</b>を開き、<b>Problems</b>を選んでみてください（画面は英語です）。解析プログラムを動かすには、<a href="#install">インストール</a>が必要です。</p>
-<figure><img src="../problems.jpg" width="1280" height="800" alt="わざと間違えた論文を開いた編集画面。右に、表と違う数値などの問題が、直すボタンとともに並んでいる。"><figcaption>わざと間違えた例です。多くの問題は、ボタン1つで直せます。</figcaption></figure>
+<figure id="film"><video src="../film.mp4" poster="../film.jpg" width="1920" height="1080" controls playsinline preload="none" aria-label="Ronriの紹介動画（英語）。「コードはコンパイルされる。数学は証明される。では論証は？　ただ信じるだけ。今までは。」という文字に続き、LaTeXで書き、論理を図で見て、実行し、数値を1つ変えるとRonriが誤りを見つける様子を映す。最後の言葉は「論文は、書くだけでなく、実行しよう」。"></video><figcaption>1分で分かるRonri。音楽付きで、文字は英語です。ナレーションはありません。</figcaption></figure>
 
 <h2>実行すると、何が起きるか</h2>
 <ol>
@@ -60,6 +60,7 @@ error[condition]: the condition for C1 is false: 1.6 &gt; 5</code></pre>
 <p>Ronriは、そこを埋めるための道具です。文章は、誰が何度書き直しても構いません。論理は書き残されているので、そのたびに確かめられます。検査そのものにAIは使わず、同じ論文と解析結果には、いつも同じ答えを返します。</p>
 
 <h2>見つかる問題の例</h2>
+<figure class="near"><img loading="lazy" src="../problems.jpg" width="1280" height="800" alt="わざと間違えた論文を開いた編集画面。右に、表と違う数値などの問題が、直すボタンとともに並んでいる。"><figcaption>わざと間違えた例です。多くの問題は、ボタン1つで直せます。</figcaption></figure>
 <dl class="finds">
 <div><dt>表やプログラムの結果と違う数値</dt><dd lang="en">the text says 12.1, but tab:recall["Deprived","Recall"] is 11.2</dd></div>
 <div><dt>根拠よりも強い結論</dt><dd lang="en">K1 is declared strict, but the argument only reaches conjecture</dd></div>
