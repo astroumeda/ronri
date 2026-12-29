@@ -11,7 +11,9 @@ const RAN = {fresh: 'up to date', failed: 'failed', changed: 'changed since the 
 const $ = s => document.querySelector(s), hash = new URLSearchParams(location.hash.slice(1));
 const token = hash.get('t') || sessionStorage.ronri || '';
 if (hash.get('t')) sessionStorage.ronri = token;
-const S = {name: '', text: '', hash: '', v: null, sel: null, tab: 'map', undo: [], redo: [], cam: {x: 0, y: 0, k: 1}, ask: '', useFocus: true, seen: new Set(), request: null, job: null, cmp: null, adopt: null, suggestion: undefined, wait: 0, run: null, running: false, draft: false, pics: {}, files: 0};
+/* what this computer remembers about how the person likes to look at things */
+function kept(key, now) { try { if (now !== undefined) localStorage['ronri-' + key] = now; return localStorage['ronri-' + key]; } catch { } }
+const S = {name: '', text: '', hash: '', v: null, sel: null, tab: 'map', undo: [], redo: [], cam: {x: 0, y: 0, k: 1}, ask: '', useFocus: true, seen: new Set(), request: null, job: null, cmp: null, adopt: null, suggestion: undefined, wait: 0, run: null, running: false, draft: false, pics: {}, files: 0, page: 1, scope: 'all', related: kept('related') !== 'off'};
 
 /* the Mac app draws the toolbar, the sidebar and the menus itself: the page tells it what they show, and it calls act() */
 const MAC = window.webkit?.messageHandlers?.ronri; if (MAC) document.documentElement.classList.add('native');
@@ -79,7 +81,7 @@ function meter(n, hole) {
   if (hole) return h('span', {class: 'meter hole', title: 'support still missing'}, 'incomplete');
   return h('span', {class: 'meter', title: 'strength: ' + POWER[n], 'aria-label': POWER[n]}, [1, 2, 3].map(i => h('i', {class: i <= n && 'f'})));
 }
-const ICON = {sidebar: 'M2.5,3.5H15.5V14.5H2.5zM7,3.5V14.5', back: 'M11,3.5L5.5,9L11,14.5', plus: 'M9,3V15M3,9H15', minus: 'M3,9H15', play: 'M5.5,3.8V14.2L14,9z', stop: 'M5,5H13V13H5z', undo: 'M6,3.5L3,6.5L6,9.5M3,6.5H11A4,4 0 0 1 11,14.5H7', redo: 'M12,3.5L15,6.5L12,9.5M15,6.5H7A4,4 0 0 0 7,14.5H11', help: 'M6.5,6.8A2.6,2.6 0 1 1 9.6,9.3Q9,9.6 9,10.8M9,13.6V13.7', fit: 'M3,6.5V3H6.5M11.5,3H15V6.5M15,11.5V15H11.5M6.5,15H3V11.5', doc: 'M4.5,2H10.5L14,5.5V16H4.5zM10.5,2V5.5H14M7,9H11.5M7,12H11.5', next: 'M7,4.5L11.5,9L7,13.5', trash: 'M3.5,5H14.5M7,5V3H11V5M5,5L5.7,15H12.3L13,5M7.6,7.5V12.5M10.4,7.5V12.5', down: 'M9,3V11.5M5.5,8L9,11.5L12.5,8M3.5,15H14.5', book: 'M9,4.5Q6,2.8 2.5,3.5V14Q6,13.3 9,15Q12,13.3 15.5,14V3.5Q12,2.8 9,4.5zM9,4.5V15', error: 'M9,2A7,7 0 1 0 9.01,2zM9,5.3V9.8M9,12.4V12.5', warning: 'M9,2.5L16.3,15H1.7zM9,7V10.6M9,12.7V12.8', done: 'M9,2A7,7 0 1 0 9.01,2zM5.8,9.3L8,11.5L12.3,6.8', check: 'M3.5,9.5L7.3,13.3L14.5,5', code: 'M2.5,3.5H15.5V14.5H2.5zM5.5,7L8,9L5.5,11M9.5,11.5H12.5', clock: 'M9,2A7,7 0 1 0 9.01,2zM9,5V9.3L12,11'};
+const ICON = {close: 'M4.5,4.5L13.5,13.5M13.5,4.5L4.5,13.5', paths: 'M9,3V7.5M9,7.5L4.5,13M9,7.5L13.5,13M7.5,3H10.5M3,14.5H6M12,14.5H15', sidebar: 'M2.5,3.5H15.5V14.5H2.5zM7,3.5V14.5', back: 'M11,3.5L5.5,9L11,14.5', plus: 'M9,3V15M3,9H15', minus: 'M3,9H15', play: 'M5.5,3.8V14.2L14,9z', stop: 'M5,5H13V13H5z', undo: 'M6,3.5L3,6.5L6,9.5M3,6.5H11A4,4 0 0 1 11,14.5H7', redo: 'M12,3.5L15,6.5L12,9.5M15,6.5H7A4,4 0 0 0 7,14.5H11', help: 'M6.5,6.8A2.6,2.6 0 1 1 9.6,9.3Q9,9.6 9,10.8M9,13.6V13.7', fit: 'M3,6.5V3H6.5M11.5,3H15V6.5M15,11.5V15H11.5M6.5,15H3V11.5', doc: 'M4.5,2H10.5L14,5.5V16H4.5zM10.5,2V5.5H14M7,9H11.5M7,12H11.5', next: 'M7,4.5L11.5,9L7,13.5', trash: 'M3.5,5H14.5M7,5V3H11V5M5,5L5.7,15H12.3L13,5M7.6,7.5V12.5M10.4,7.5V12.5', down: 'M9,3V11.5M5.5,8L9,11.5L12.5,8M3.5,15H14.5', book: 'M9,4.5Q6,2.8 2.5,3.5V14Q6,13.3 9,15Q12,13.3 15.5,14V3.5Q12,2.8 9,4.5zM9,4.5V15', error: 'M9,2A7,7 0 1 0 9.01,2zM9,5.3V9.8M9,12.4V12.5', warning: 'M9,2.5L16.3,15H1.7zM9,7V10.6M9,12.7V12.8', done: 'M9,2A7,7 0 1 0 9.01,2zM5.8,9.3L8,11.5L12.3,6.8', check: 'M3.5,9.5L7.3,13.3L14.5,5', code: 'M2.5,3.5H15.5V14.5H2.5zM5.5,7L8,9L5.5,11M9.5,11.5H12.5', clock: 'M9,2A7,7 0 1 0 9.01,2zM9,5V9.3L12,11'};
 const icon = (k, size = 16) => s('svg', {width: size, height: size, viewBox: '0 0 18 18', class: 'symbol' + (k === 'play' || k === 'stop' ? ' solid' : ''), 'aria-hidden': 'true', style: size > 30 ? 'stroke-width:1' : undefined}, s('path', {d: ICON[k]}));
 const empty = (k, title, text, ...acts) => h('div', {class: 'empty'}, icon(k, 52), h('h2', {}, title), [text].flat().map(x => h('p', {}, x)), acts.filter(Boolean).length ? h('div', {class: 'row'}, acts) : null);
 const plain = text => text.split(/(\$[^$]+\$)/).map((p, i) => i % 2 ? math(p.slice(1, -1))?.textContent ?? p.slice(1, -1) : p).join('');
@@ -148,10 +150,17 @@ function settle() {
   if (S.sel?.attack && !v.attacks.some(a => a.src === S.sel.attack.src && a.dst === S.sel.attack.dst)) S.sel = null;
   draw();
 }
+/* the lines of two texts, and how many of them are the same at the start and at the end */
+function ends(old, now) {
+  const a = old.split('\n'), b = now.split('\n'); let i = 0, j = 0;
+  while (i < a.length && i < b.length && a[i] === b[i]) i++; while (j < a.length - i && j < b.length - i && a[a.length - 1 - j] === b[b.length - 1 - j]) j++;
+  return [a, b, i, j];
+}
+/* where a line of one text is in the other */
+function lineIn(old, now, line) { if (old === now) return line; const [a, b, i, j] = ends(old, now); return line <= i ? line : line > a.length - j ? line + b.length - a.length : Math.max(1, Math.min(line, b.length - j)); }
 /* findings of the last run move along with the lines they belong to */
 function shift(old, now) {
-  if (!S.run?.diags) return; const a = old.split('\n'), b = now.split('\n'); let i = 0, j = 0;
-  while (i < a.length && i < b.length && a[i] === b[i]) i++; while (j < a.length - i && j < b.length - i && a[a.length - 1 - j] === b[b.length - 1 - j]) j++;
+  if (!S.run?.diags) return; const [a, b, i, j] = ends(old, now);
   S.run.diags = S.run.diags.filter(d => !(d.line > i && d.line <= a.length - j && a.length - j - i > 0 && d.line)).map(d => d.line > a.length - j ? {...d, line: d.line + b.length - a.length} : d);
 }
 let chain = Promise.resolve();
@@ -217,7 +226,7 @@ const same = (a, b) => a === b || a && b && a.node === b.node && a.rule === b.ru
 const lineOf = sel => !sel ? 0 : sel.node ? node(sel.node).line : sel.attack ? sel.attack.line : S.v.rules[sel.rule].line;
 function select(sel, from = 'map') {
   if (sel) sel = {...sel, from}; const moved = !same(S.sel, sel) || S.sel?.from !== from; S.sel = sel; if (!moved) return;
-  map(); inspector(); band(); side(); status();
+  map(); inspector(); band(); side(); status(); controls();
   if (sel?.node && S.tab === 'map') reveal(sel.node);
   if (sel && from !== 'code' && lineOf(sel)) code.go(lineOf(sel));
   if (sel) point();
@@ -244,11 +253,16 @@ function caret(pos) {
   const k = S.v.rules.findIndex(r => r.line === line && !r.silent && !r.fixed), a = S.v.attacks.find(a => a.line === line), said = S.v.states.find(x => x.id && x.start <= pos && pos <= x.end && node(x.id));
   select(k >= 0 ? ruleSel(k) : a ? {attack: a} : said ? {node: said.id} : at ? {node: at.id} : null, 'code'); status(); point();
 }
-function family(sel) {
+/* the paths through what is selected: up to all it rests on, and down to all that rests on it */
+function family(sel, scope = 'all') {
   if (!sel) return null;
-  const start = sel.node ? [sel.node] : sel.attack ? [sel.attack.src, sel.attack.dst] : [sel.target, ...S.v.rules[sel.rule].premises], out = new Set(start);
-  for (const up of [true, false]) { const todo = [...start], seen = new Set(start); while (todo.length) { const c = todo.pop(); for (const e of S.v.edges) for (const a of e.a ? [e.a] : e.all) { const [f, g] = up ? [e.b, a] : [a, e.b]; if (f === c && !seen.has(g)) { seen.add(g); out.add(g); todo.push(g); } } } }
-  return out;
+  const nodes = new Set(), edges = new Set(), from = e => e.a ? [e.a] : e.all;
+  const walk = (start, up) => { const todo = [...start], seen = new Set(start); start.forEach(x => nodes.add(x)); while (todo.length) { const c = todo.pop(); for (const e of S.v.edges) { if (up ? e.b !== c : !from(e).includes(c)) continue; edges.add(e); for (const g of up ? from(e) : [e.b]) { nodes.add(g); if (!seen.has(g)) { seen.add(g); todo.push(g); } } } } };
+  const own = sel.node ? [] : S.v.edges.filter(e => sel.attack ? e.cls === 'attack' && e.a === sel.attack.src && e.b === sel.attack.dst : e.rule === sel.rule);
+  own.forEach(e => { edges.add(e); [...from(e), e.b].forEach(x => nodes.add(x)); });
+  if (scope !== 'down') walk(sel.node ? [sel.node] : sel.attack ? [sel.attack.src] : S.v.rules[sel.rule].premises, true);
+  if (scope !== 'up') walk([sel.node || (sel.attack ? sel.attack.dst : sel.target)], false);
+  return {nodes, edges};
 }
 
 /* ---- the source ---- */
@@ -315,7 +329,7 @@ const VIA = {source: 'read off this figure, table or program', test: 'a test dec
 function map() {
   if (S.tab !== 'map') return;
   const plainPaper = S.v.bare && S.text.trim() !== '', card = $('#bare'); if (card.hidden === plainPaper) { card.hidden = !plainPaper; card.replaceChildren(plainPaper ? h('div', {class: 'card'}, h('h2', {}, 'An Ordinary LaTeX Paper'), h('p', {}, 'Nothing in it says yet what is claimed and on what grounds. Mark its own sentences as claims, assumptions and evidence, and the argument appears here. Its words stay as they are.'), h('div', {class: 'row'}, h('button', {class: 'primary', onclick: markUp}, 'Mark Up This Paper…'))) : ''); }
-  const v = S.v, near = family(S.sel), bad = new Set(v.diags.filter(d => d.level === 'error').flatMap(d => d.nodes));
+  const v = S.v, near = S.related ? family(S.sel, S.scope) : null, bad = new Set(v.diags.filter(d => d.level === 'error').flatMap(d => d.nodes));
   const svg = $('#edges'); svg.setAttribute('width', v.width); svg.setAttribute('height', v.height);
   const mark = (id, color) => s('marker', {id, viewBox: '0 0 10 10', refX: 9, refY: 5, markerWidth: 11, markerHeight: 11, markerUnits: 'userSpaceOnUse', orient: 'auto'}, s('path', {d: 'M0,0L10,5L0,10z', fill: `var(--${color})`}));
   const stop = s('marker', {id: 'm-attack', viewBox: '0 0 10 14', refX: 8, refY: 7, markerWidth: 10, markerHeight: 14, markerUnits: 'userSpaceOnUse', orient: 'auto'}, s('path', {d: 'M8,0V14', stroke: 'var(--rebuttal)', 'stroke-width': 3.5}));
@@ -323,7 +337,7 @@ function map() {
   const top = [], place = {};
   v.edges.forEach(e => {
     const on = S.sel && (e.rule !== undefined && e.rule === S.sel.rule || S.sel.attack && e.cls === 'attack' && e.a === S.sel.attack.src && e.b === S.sel.attack.dst);
-    const dim = near && !(near.has(e.b) && (e.a ? near.has(e.a) : e.all.some(x => near.has(x))));
+    const dim = near && !near.edges.has(e);
     const end = e.cls === 'attack' ? 'm-attack' : on ? 'm-on' : e.bad ? 'm-bad' : e.cls === 'answers' ? 'm-answers' : 'm-edge';
     const pick = ev => { ev.stopPropagation(); e.rule !== undefined ? select(ruleSel(e.rule)) : e.cls === 'attack' ? select({attack: {src: e.a, dst: e.b, line: e.line}}) : select({node: e.a}); };
     const line = s('path', {class: `edge ${e.cls}${e.bad ? ' bad' : ''}${on ? ' on' : ''}`, d: e.d, 'marker-end': e.arrow ? `url(#${end})` : undefined});
@@ -333,7 +347,7 @@ function map() {
       const joint = v.edges.find(x => x.rule === e.rule && x.dot);
       if (joint || label) {
         place[e.rule] = 1; const L = line.getTotalLength(), mid = joint ? {x: joint.dot[0], y: joint.dot[1] - 4} : line.getPointAtLength(L / 2), wide = label ? [...label].reduce((a, c) => a + (c > '\u2e80' ? 12 : 7), 16) : 0;
-        top.push(s('g', {class: `op${on ? ' on' : ''}${dim ? ' dim' : ''}`, transform: `translate(${mid.x},${mid.y})`, onclick: pick},
+        top.push(s('g', {class: `op${on ? ' on' : ''}${near && !v.edges.some(x => x.rule === e.rule && near.edges.has(x)) ? ' dim' : ''}`, transform: `translate(${mid.x},${mid.y})`, onclick: pick},
           label ? s('rect', {x: -wide / 2, y: -11, width: wide, height: 22, rx: r.via ? 3 : 11}) : s('circle', {r: 10}),
           s('text', {class: lam && !r.via ? 'lam' : undefined}, label || '∧'), s('title', {}, [VIA[r.via] || r.via && `argument pattern ${r.via}`, lam && `discharges ${r.discharge.join(', ')}`, r.when && `holds when ${r.when}`, !label && 'all premises are needed together'].filter(Boolean).join('; '))));
       }
@@ -341,7 +355,7 @@ function map() {
   });
   svg.append(...top, s('path', {id: 'wire'}));
   $('#nodes').replaceChildren(...Object.values(v.nodes).map(n => {
-    const g = n.grade, cls = ['node', n.kind, g && !g.hole && !['assume'].includes(n.kind) && 's' + g.strength, g?.hole && 'hole', bad.has(n.id) && 'bad', S.sel?.node === n.id && 'on', near && !near.has(n.id) && 'dim', n.hidden && 'veiled', n.status].filter(Boolean).join(' ');
+    const g = n.grade, cls = ['node', n.kind, g && !g.hole && !['assume'].includes(n.kind) && 's' + g.strength, g?.hole && 'hole', bad.has(n.id) && 'bad', S.sel?.node === n.id && 'on', near && !near.nodes.has(n.id) && 'dim', n.hidden && 'veiled', n.status].filter(Boolean).join(' ');
     const art = s('svg', {width: 208, height: n.h}, s('path', {class: 'shape', d: outline(n.kind, 208, n.h)}), s('path', {class: 'inner', d: inner(n.kind, 208, n.h)}));
     const e = h('div', {class: cls, 'data-id': n.id, tabindex: 0, role: 'button', c: n.kind, title: n.kind === 'formula' ? n.text : undefined, 'aria-label': `${KIND[n.kind]} ${n.id} ${n.text}`, onclick: ev => { ev.stopPropagation(); select({node: n.id}); }, ondblclick: () => n.start >= 0 && code.go(n.line, {focus: true, pos: n.inner[0]}), onkeydown: ev => { if (ev.key === 'Enter') select({node: n.id}); }},
       art, h('b', {}, h('span', {class: 'name'}, n.id), n.hidden && veil(), n.kind === 'rebuttal' && n.truth?.value === 'unknown' ? null : truth(n.truth), n.status ? h('span', {}, {open: 'unanswered', refuted: 'answered', conceded: 'limitation', excluded: 'excluded', undecided: 'open'}[n.status]) : g && n.kind !== 'assume' ? meter(g.strength, g.hole) : n.truth ? null : h('span', {}, KIND[n.kind].toLowerCase())),
@@ -349,6 +363,7 @@ function map() {
       n.kind === 'question' ? null : h('div', {class: 'port', title: 'drag to another box to connect', onpointerdown: ev => wire(ev, n.id)}));
     e.style.cssText += `left:${n.x - 104}px;top:${n.y}px;height:${n.h}px`; return e;
   }));
+  relatedBar(near);
 }
 function picture(file) {
   const e = h('img', {alt: '', draggable: 'false'}), key = S.name + file, put = d => d ? e.src = d : WEB ? e.replaceWith(h('small', {class: 'nopic'}, 'No preview here')) : e.style.visibility = 'hidden';
@@ -356,19 +371,41 @@ function picture(file) {
   return e;
 }
 const headroom = () => 44;
-function camera() { const {x, y, k} = S.cam; $('#stage').style.transform = `translate(${x}px,${y}px) scale(${k})`; }
+function camera() { const {x, y, k} = S.cam; $('#stage').style.transform = `translate(${x}px,${y}px) scale(${k})`; controls(); }
 function fit() { if (S.tab !== 'map') return; S.auto = true; const b = $('#map').getBoundingClientRect(), low = $('#inspector').hidden ? 0 : $('#inspector').offsetHeight, k = Math.max(.3, Math.min(1.1, b.width / S.v.width, (b.height - headroom() - 20 - low) / S.v.height)); S.cam = {k, x: (b.width - S.v.width * k) / 2, y: headroom() - 22}; camera(); }
-function zoom(f, cx, cy) { S.auto = false; const b = $('#map').getBoundingClientRect(), c = S.cam, k = Math.max(.2, Math.min(2.5, c.k * f)); cx ??= b.width / 2; cy ??= b.height / 2; c.x = cx - (cx - c.x) * k / c.k; c.y = cy - (cy - c.y) * k / c.k; c.k = k; camera(); }
+function zoom(f, cx, cy) { S.auto = false; const b = $('#map').getBoundingClientRect(), c = S.cam, k = Math.max(.2, Math.min(4, c.k * f)); cx ??= b.width / 2; cy ??= b.height / 2; c.x = cx - (cx - c.x) * k / c.k; c.y = cy - (cy - c.y) * k / c.k; c.k = k; camera(); }
 function reveal(id) {
   const n = node(id), b = $('#map').getBoundingClientRect(), c = S.cam, low = $('#inspector').hidden ? 0 : $('#inspector').offsetHeight;
-  const l = (n.x - 104) * c.k + c.x, t = n.y * c.k + c.y, r = l + 208 * c.k, bt = t + n.h * c.k, H = b.height - low;
+  const l = (n.x - 104) * c.k + c.x, t = n.y * c.k + c.y, r = l + 208 * c.k, bt = t + n.h * c.k, H = b.height - low - 46;
   if (l < 8) c.x += 20 - l; else if (r > b.width - 8) c.x -= r - b.width + 20;
   if (t < headroom()) c.y += headroom() + 6 - t; else if (bt > H - 8) c.y -= bt - H + 20;
   camera();
 }
+/* bring some objects to the middle; closer, if they were too small to read */
+function centre(ids, {all = false} = {}) {
+  const ns = ids.map(node).filter(Boolean), b = $('#map').getBoundingClientRect(), c = S.cam; if (!ns.length) return;
+  const l = Math.min(...ns.map(n => n.x - 104)), r = Math.max(...ns.map(n => n.x + 104)), t = Math.min(...ns.map(n => n.y)), d = Math.max(...ns.map(n => n.y + n.h)), low = $('#inspector').hidden ? 0 : $('#inspector').offsetHeight, top = 58, H = b.height - top - low - 60;
+  const whole = Math.min((b.width - 32) / (r - l), H / (d - t)); if (all) c.k = Math.max(.2, Math.min(1.4, whole)); else if (c.k < .7) c.k = Math.max(c.k, Math.min(.9, whole)); else if (S.auto) return;
+  S.auto = false; c.x = b.width / 2 - (l + r) / 2 * c.k; c.y = top + H / 2 - (t + d) / 2 * c.k; camera();
+}
+/* only the paths through what is selected; the rest steps back */
+function relatedBar(near) {
+  const box = $('#related'), sel = S.sel; box.hidden = !near; if (!near) return;
+  const n = near.nodes.size - (sel.node ? 1 : 0), way = (id, name, hint) => h('button', {'aria-pressed': String(S.scope === id), title: hint, onclick: () => { S.scope = id; map(); }}, name);
+  keep(box, () => box.replaceChildren(h('span', {title: `${count(n, 'related object')}`}, `Related to ${sel.node || (sel.attack ? 'this attack' : 'this inference')}`), h('div', {class: 'seg'}, way('all', 'All', 'What it rests on and what rests on it'), way('up', 'Grounds', 'What it rests on, and what attacks it'), way('down', 'Consequences', 'What rests on it')),
+    h('button', {class: 'icon', title: 'Zoom to These', 'aria-label': 'Zoom to These', onclick: () => centre([...near.nodes], {all: true})}, icon('fit')), h('button', {class: 'icon', title: 'Show Everything', 'aria-label': 'Show Everything', onclick: () => setRelated(false)}, icon('close'))));
+}
+function setRelated(on = !S.related) { S.related = on; kept('related', on ? 'on' : 'off'); if (S.v) map(); controls(); tell(); }
+/* two fingers on the trackpad of a Mac: WebKit reports them in its own way, other browsers as a wheel with Ctrl */
+for (const [id, by] of [['#map', (f, x, y) => { const b = $('#map').getBoundingClientRect(); zoom(f, x - b.left, y - b.top); }], ['#panel', (f, x, y) => zoomPage(f, x, y)]]) {
+  let was = 1; const on = fn => ev => { if (id === '#panel' && S.tab !== 'pdf' || ev.target.closest?.('#inspector,#legend')) return; ev.preventDefault(); fn(ev); };
+  $(id).addEventListener('gesturestart', on(() => was = 1)); $(id).addEventListener('gesturechange', on(ev => { by(ev.scale / was, ev.clientX, ev.clientY); was = ev.scale; })); $(id).addEventListener('gestureend', on(() => { }));
+}
+$('#panel').addEventListener('wheel', ev => { if (S.tab !== 'pdf' || !(ev.ctrlKey || ev.metaKey)) return; ev.preventDefault(); zoomPage(Math.exp(-ev.deltaY * .01), ev.clientX, ev.clientY); }, {passive: false});
+$('#panel').addEventListener('scroll', () => { if (S.tab === 'pdf') sharpen(); }, {passive: true});
 $('#map').addEventListener('wheel', ev => { if (ev.target.closest('#inspector,#legend')) return; ev.preventDefault(); if (ev.ctrlKey || ev.metaKey) { const b = $('#map').getBoundingClientRect(); zoom(Math.exp(-ev.deltaY * .01), ev.clientX - b.left, ev.clientY - b.top); } else { S.auto = false; S.cam.x -= ev.deltaX; S.cam.y -= ev.deltaY; camera(); } }, {passive: false});
 $('#map').addEventListener('pointerdown', ev => {
-  if (ev.button || ev.target.closest('.node,.hit,.op,#zoom,#legend,#inspector')) return;
+  if (ev.button || ev.target.closest('.node,.hit,.op,#related,#legend,#inspector')) return;
   const x = ev.clientX - S.cam.x, y = ev.clientY - S.cam.y, sx = ev.clientX, sy = ev.clientY; let moved = false; const el = $('#map'); el.classList.add('pan');
   const move = e => { moved ||= Math.hypot(e.clientX - sx, e.clientY - sy) > 4; S.auto = false; S.cam.x = e.clientX - x; S.cam.y = e.clientY - y; camera(); };
   const up = () => { removeEventListener('pointermove', move); el.classList.remove('pan'); if (!moved && S.sel) select(null); };
@@ -491,35 +528,97 @@ function views() {
   const v = S.v, errs = finds().filter(d => d.level === 'error').length, n = {code: v.programs.filter(p => p.status !== 'fresh').length, check: errs || finds().length, claude: S.seen.size};
   return Object.entries(VIEWS).filter(([id]) => !WEB || id !== 'pdf').map(([id, name]) => ({id, name, n: n[id] || 0}));
 }
-const tabs = () => bar(), view = id => { S.tab = id; S.cmp = null; S.adopt = null; show(); };
-function show() { tabs(); $('#map').hidden = S.tab !== 'map'; $('#panel').hidden = S.tab === 'map'; if (S.tab === 'map') { map(); inspector(); S.auto || !S.fitted ? (S.fitted = true, fit()) : camera(); } else panel(true); }
+const tabs = () => bar(), view = id => { S.tab = id; S.cmp = null; S.adopt = null; show(); if (id === 'map' && S.sel?.node) reveal(S.sel.node); };
+function show() { tabs(); $('#map').hidden = S.tab !== 'map'; $('#panel').hidden = S.tab === 'map'; if (S.tab === 'map') { map(); inspector(); S.auto || !S.fitted ? (S.fitted = true, fit()) : camera(); } else panel(true); controls(); }
 const panels = {};
-function panel(fresh) { if (S.tab === 'map') return; const box = $('#panel'), y = box.scrollTop; if (S.tab === 'pdf' && !fresh && box.dataset.run === String(S.run?.id)) return panels.pdfbar?.(); box.replaceChildren(); box.dataset.run = ''; panels[S.tab](box); box.scrollTop = fresh ? 0 : y; }
+function panel(fresh) { if (S.tab === 'map') return; const box = $('#panel'), y = box.scrollTop; if (S.tab === 'pdf' && !fresh && box.dataset.run === String(S.run?.id)) return panels.pdfbar?.(); box.replaceChildren(); box.dataset.run = ''; panels[S.tab](box); const at = S.tab === 'pdf' && S.run?.at; box.scrollTop = at ? at[0] : fresh ? 0 : y; if (at) box.scrollLeft = at[1]; }
 
 panels.pdf = box => {
   const r = S.run, head = h('div', {class: 'pane-head'}); box.append(head);
   const again = key => e => { S[key] = e.target.checked; tell(); if (S.run || key === 'draft' && S.v.errors) run(); };
-  panels.pdfbar = () => { head.replaceChildren(r?.pages.length ? h('span', {class: 'intro'}, r.text === S.text ? `${count(r.pages.length, 'page')}${r.full ? ', hidden parts included' : S.v.hides.length ? `, ${count(S.v.hides.length, 'hidden part')} left out` : ''}. Click a page to find its source.` : 'The source has changed since this run.') : '',
+  panels.pdfbar = () => { head.replaceChildren(r?.pages.length ? h('span', {class: 'intro'}, r.text === S.text ? `${count(r.pages.length, 'page')}${r.full ? ', hidden parts included' : S.v.hides.length ? `, ${count(S.v.hides.length, 'hidden part')} left out` : ''}. Click a passage to find it in the source, double-click to see it on the map.` : 'The source has changed since this run.') : '',
     r?.pages.length && S.v.hides.length ? h('label', {class: 'toggle', title: 'Also typeset the parts that are hidden from the paper'}, h('input', {type: 'checkbox', checked: S.full, onchange: again('full')}), 'Show hidden parts') : '', r?.pages.length ? h('button', {onclick: savePdf}, 'Save PDF') : ''); };
   panels.pdfbar();
   if (!r?.pages.length) return box.append(empty('doc', 'Not Typeset Yet', 'Run the paper to see it here. Its programs run first, then the argument is checked. Nothing is typeset while there are errors in it.', h('button', {class: 'primary', onclick: () => run()}, 'Run')), h('label', {class: 'toggle', style: 'justify-content:center;margin-top:-20px'}, h('input', {type: 'checkbox', checked: S.draft, onchange: again('draft')}), 'Typeset despite errors'));
   box.dataset.run = r.id;
-  const seen = new IntersectionObserver(es => es.forEach(guard(async e => { const n = +e.target.dataset.page, img = e.target.querySelector('img'); if (!e.isIntersecting || img.src) return; const x = await (r.shots[n] ||= api('page', {name: S.name, page: n}).catch(e => { delete r.shots[n]; throw e; })); img.src = r.shots[n] = x.data || x; })), {root: box, rootMargin: '900px'});
-  box.append(h('div', {class: 'sheets'}, r.pages.map(([w, H], i) => { const p = h('div', {class: 'sheet', 'data-page': i + 1, style: `aspect-ratio:${w}/${H}`, onclick: guard(async ev => { const b = p.getBoundingClientRect(), x = await api('to_line', {name: S.name, page: i + 1, x: (ev.clientX - b.left) / b.width * w, y: (ev.clientY - b.top) / b.height * H}); if (x.line) code.go(x.line, {focus: true}); })}, h('img', {alt: `page ${i + 1}`, src: r.shots[i + 1]?.length ? r.shots[i + 1] : undefined})); if (!r.shots[i + 1]?.length) seen.observe(p); return p; })));
-  point();
+  const seen = new IntersectionObserver(es => es.forEach(guard(async e => { const n = +e.target.dataset.page, img = e.target.querySelector('img'); if (!e.isIntersecting || img.src) return; const x = await (r.shots[n] ||= api('page', {name: S.name, page: n}).catch(e => { delete r.shots[n]; throw e; })); r.shots[n] = x.data || x; if (!img.src) img.src = r.shots[n]; sharpen(); })), {root: box, rootMargin: '900px'});
+  box.append(h('div', {class: 'sheets', style: `--zoom:${S.page}`}, r.pages.map(([w, H], i) => { let found; const p = h('div', {class: 'sheet', 'data-page': i + 1, style: `aspect-ratio:${w}/${H}`, onclick: ev => { if (ev.detail > 1) return; const b = p.getBoundingClientRect(); found = pick(r, i + 1, (ev.clientX - b.left) / b.width * w, (ev.clientY - b.top) / b.height * H); }, ondblclick: async () => { await found; if (S.sel) across(); else toast('This passage belongs to no object of the argument'); }}, h('img', {alt: `page ${i + 1}`, src: r.shots[i + 1]?.length ? r.shots[i + 1] : undefined})); if (!r.shots[i + 1]?.length) seen.observe(p); return p; })));
+  point(); sharpen();
 };
 const savePdf = guard(async () => { if (!S.run?.pages.length) return toast('Run the paper first'); const x = await api('save_pdf', {name: S.name}); toast('Saved ' + x.file); await api('reveal', {file: x.file}); });
-/* show the place in the source on the PDF */
-let pointing;
-function point() {
-  if (S.tab !== 'pdf' || !S.run?.pages.length || S.run.text !== S.text) return; clearTimeout(pointing);
-  pointing = setTimeout(async () => {
-    const line = document.activeElement === code.area ? code.line() : lineOf(S.sel); if (!line) return; const got = await api('to_page', {name: S.name, line}).catch(() => null);
-    document.querySelectorAll('.hit0').forEach(e => e.remove()); if (!got?.boxes.length || S.tab !== 'pdf') return; let first;
-    for (const b of got.boxes.filter((b, i, all) => all.findIndex(x => x.page === b.page && Math.abs(x.y - b.y) < 2 && Math.abs(x.x - b.x) < 2) === i).slice(0, 12)) { const p = document.querySelector(`.sheet[data-page="${b.page}"]`), [w, H] = S.run.pages[b.page - 1] || []; if (!p || b.h > H * .6 || b.w < 4 || b.h < 2) continue; const e = h('div', {class: 'hit0', style: `left:${b.x / w * 100 - 1}%;top:${b.y / H * 100 - .2}%;width:${b.w / w * 100 + 1}%;height:${b.h / H * 100 + .4}%`}); p.append(e); first ??= e; }
-    const box = $('#panel').getBoundingClientRect(), at = first?.getBoundingClientRect(); if (at && (at.top < box.top + 20 || at.bottom > box.bottom - 20)) $('#panel').scrollBy({top: at.top - box.top - box.height / 3, behavior: 'smooth'});
-  }, 220);
+/* a click on a page: the source goes there, and what stands there is selected */
+const boxesOf = (r, line) => (r.boxes ||= {})[line] ||= api('to_page', {name: S.name, line}).then(x => x.boxes, () => { delete r.boxes[line]; return []; });
+const pick = guard(async (r, page, x, y) => {
+  const got = await api('to_line', {name: S.name, page, x, y}); if (!got.line || r !== S.run) return; if (!S.fresh) await look();
+  const line = Math.min(lineIn(r.text, S.text, got.line), code.rows.length), a = code.start(line), b = a + code.rows[line - 1].text.length;
+  const here = [...S.v.states.filter(q => q.id && node(q.id)), ...Object.values(S.v.nodes).filter(n => n.start >= 0)].filter(q => q.start <= b && q.end >= a); let pos;
+  if (here.some(q => q.start > a)) {
+    // several may share the line: how far into the paragraph was the click?
+    const rows = (await boxesOf(r, got.line)).filter(q => q.page === page && q.w > 4).sort((p, q) => p.y - q.y), far = q => Math.max(q.y - y, y - q.y - q.h, 0), k = rows.reduce((m, q, i) => far(q) < far(rows[m]) ? i : m, 0), row = rows[k];
+    const at = a + (row ? (k + Math.max(0, Math.min(1, (x - row.x) / row.w))) / rows.length : 0) * (b - a), off = q => Math.max(q.start - at, at - q.end, 0), best = here.sort((p, q) => off(p) - off(q) || (p.end - p.start) - (q.end - q.start))[0];
+    pos = Math.round(Math.max(a, best.start, Math.min(b, best.end, at)));
+  }
+  code.go(line, {focus: true, pos}); caret(pos ?? a); r.picked = S.sel;
+});
+/* the lines of the source that print an object: its own, and those that state it elsewhere */
+function printedAt(id) {
+  const n = node(id), all = S.run?.full, out = [], veiled = q => !all && S.v.hides.some(([a, b]) => a <= q.start && q.end <= b);
+  for (const q of [...(n.start >= 0 && !['formula', 'code'].includes(n.kind) && (all || !n.hidden) ? [n] : []), ...S.v.states.filter(q => q.id === id)]) if (!veiled(q)) for (let k = code.line(q.start), end = code.line(q.end); k <= end; k++) if (code.rows[k - 1]?.text.trim()) out.push(k);
+  return [...new Set(out)];
 }
+/* what of the selection can be seen in the PDF; when it is not printed itself, the nearest that is */
+function places(sel) {
+  const ids = sel.node ? [sel.node] : sel.attack ? [sel.attack.src, sel.attack.dst] : [sel.target, ...S.v.rules[sel.rule].premises], lines = [...new Set(ids.flatMap(printedAt))]; if (lines.length) return {lines};
+  const seen = new Set(ids); let row = ids;
+  while (row.length) { const next = []; for (const down of [true, false]) for (const e of S.v.edges) for (const a of e.a ? [e.a] : e.all) { const [f, g] = down ? [a, e.b] : [e.b, a]; if (row.includes(f) && !seen.has(g)) { seen.add(g); next.push(g); } } for (const id of next) { const lines = printedAt(id); if (lines.length) return {lines, instead: id}; } row = next; }
+  return {lines: []};
+}
+/* show the selection, or the line that is being written, on the PDF */
+let pointing, pointed = 0;
+function point(asked) {
+  const r = S.run; if (S.tab !== 'pdf' || !r?.pages.length || r.text !== S.text && !asked) return; clearTimeout(pointing);
+  pointing = setTimeout(async () => {
+    const sel = S.sel, typed = document.activeElement === code.area && !asked && code.line(), found = sel ? places(sel) : {lines: []}, lines = [...new Set([typed, ...(found.instead && !asked ? [] : found.lines)].filter(Boolean))].slice(0, 14), turn = ++pointed;
+    const got = (await Promise.all(lines.map(x => boxesOf(r, lineIn(S.text, r.text, x))))).flat(); if (turn !== pointed || r !== S.run || S.tab !== 'pdf') return;
+    document.querySelectorAll('.hit0').forEach(e => e.remove()); const box = $('#panel').getBoundingClientRect(), hits = [];
+    for (const b of got.filter((b, i, all) => all.findIndex(x => x.page === b.page && Math.abs(x.y - b.y) < 2 && Math.abs(x.x - b.x) < 2) === i).slice(0, 40)) { const p = document.querySelector(`.sheet[data-page="${b.page}"]`), [w, H] = r.pages[b.page - 1] || []; if (!p || b.h > H * .6 || b.w < 4 || b.h < 2) continue; const e = h('div', {class: 'hit0' + (asked ? ' flash' : ''), style: `left:${b.x / w * 100 - 1}%;top:${b.y / H * 100 - .2}%;width:${b.w / w * 100 + 1}%;height:${b.h / H * 100 + .4}%`}); p.append(e); hits.push(e); }
+    if (asked && sel) { const name = sel.node || 'This'; if (!hits.length) toast(`${name} is not printed in the PDF`); else if (found.instead) toast(`${name} is not printed itself. This is ${found.instead}, which it is linked to`); }
+    // its own place first, unless the person comes back to the one chosen here before
+    const seen = (asked && !same(sel, r.picked) ? hits.slice(0, 1) : hits).some(e => { const at = e.getBoundingClientRect(); return at.top >= box.top + 20 && at.bottom <= box.bottom - 20 && at.left < box.right - 40 && at.right > box.left + 40; }); if (!hits.length || seen) return;
+    const at = hits[0].getBoundingClientRect(), side = at.left < box.left || at.left > box.right - 60 ? at.left - box.left - 30 : 0; $('#panel').scrollBy({top: at.top - box.top - box.height / 3, left: side, behavior: document.hidden || matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth'});
+  }, asked ? 0 : 220);
+}
+/* from the map to the PDF and back, with what is selected */
+function across() {
+  if (WEB || !S.name) return; const sel = S.sel;
+  if (S.tab === 'map') { if (!S.run?.pages.length) return toast('Run the paper first. Then it can be shown in the PDF'); view('pdf'); return point(true); }
+  view('map'); if (!sel) return; const ids = sel.node ? [sel.node] : sel.attack ? [sel.attack.src, sel.attack.dst] : [sel.target, ...S.v.rules[sel.rule].premises];
+  centre(ids); document.querySelectorAll('.node').forEach(e => e.classList.toggle('flash', ids.includes(e.dataset.id)));
+}
+
+/* ---- the size of the pages ---- */
+function zoomPage(f, cx, cy) {
+  const box = $('#panel'), all = [...box.querySelectorAll('.sheet')], b = box.getBoundingClientRect(), z = Math.max(.4, Math.min(5, S.page * f)); if (!all.length) return; cx ??= b.left + b.width / 2; cy ??= b.top + b.height / 2;
+  // what is under the pointer stays there
+  const p = all.find(e => e.getBoundingClientRect().bottom > cy) || all.at(-1), was = p.getBoundingClientRect(), fx = (cx - was.left) / was.width, fy = (cy - was.top) / was.height;
+  S.page = z; box.querySelector('.sheets').style.setProperty('--zoom', z); const now = p.getBoundingClientRect(); box.scrollLeft += now.left + fx * now.width - cx; box.scrollTop += now.top + fy * now.height - cy; controls(); sharpen();
+}
+/* a page that is shown large is drawn again with more dots; one out of sight gives them back */
+let sharpening;
+function sharpen() {
+  const box = $('#panel'); if (S.run) S.run.at = [box.scrollTop, box.scrollLeft]; clearTimeout(sharpening);
+  sharpening = setTimeout(() => {
+    const r = S.run, b = box.getBoundingClientRect(); if (S.tab !== 'pdf' || !r?.pages.length) return; r.sharp ||= new Map();
+    for (const p of box.querySelectorAll('.sheet')) {
+      const n = +p.dataset.page, img = p.querySelector('img'), at = p.getBoundingClientRect(), plain = typeof r.shots[n] === 'string' && r.shots[n]; if (!plain) continue;
+      const need = at.width * devicePixelRatio / r.pages[n - 1][0], k = at.bottom < b.top || at.top > b.bottom || need < 2.2 ? 0 : need < 4.4 ? 4 : 6, key = `${n} ${k}`; p.dataset.sharp = k;
+      if (!k) { if (img.src !== plain) img.src = plain; continue; }
+      if (!r.sharp.has(key)) { r.sharp.set(key, api('page', {name: S.name, page: n, sharp: k}).then(x => x.data, () => { r.sharp.delete(key); return ''; })); if (r.sharp.size > 8) r.sharp.delete(r.sharp.keys().next().value); }
+      r.sharp.get(key).then(x => { if (x && r === S.run && p.isConnected && p.dataset.sharp === String(k) && img.src !== x) img.src = x; });
+    }
+  }, 160);
+}
+const zoomBy = f => S.tab === 'pdf' ? zoomPage(f) : S.tab === 'map' && zoom(f), zoomFit = () => S.tab === 'pdf' ? zoomPage(1 / S.page) : fit();
 
 /* ---- programs ---- */
 function results(p, most = 200) {
@@ -638,7 +737,7 @@ function tell() {
   if (!MAC || telling) return; telling = true;
   setTimeout(() => {
     telling = false; if (!S.name) return MAC.postMessage({screen: 'home', folder: S.folder || ''});
-    MAC.postMessage({screen: 'paper', title: S.name.replace(/\.tex$/, ''), subtitle: S.running ? 'Running…' : verdictLine(), tab: S.tab, views: views(), running: S.running, stoppable: !!S.now?.running, undo: !!S.undo.length, redo: !!S.redo.length, draft: !!S.draft, full: !!S.full, hides: S.v.hides.length, pdf: !!S.run?.pages.length, legend: !$('#legend').hidden,
+    MAC.postMessage({screen: 'paper', title: S.name.replace(/\.tex$/, ''), subtitle: S.running ? 'Running…' : verdictLine(), tab: S.tab, views: views(), running: S.running, stoppable: !!S.now?.running, undo: !!S.undo.length, redo: !!S.redo.length, draft: !!S.draft, full: !!S.full, hides: S.v.hides.length, pdf: !!S.run?.pages.length, related: S.related, legend: !$('#legend').hidden,
       tree: (S.tree || []).map(x => ({key: x.key, title: x.title, level: x.level, note: x.note || '', hint: x.hint || '', items: x.items.map(n => ({key: n.key, id: n.id, kind: n.kind, text: n.plain, hint: n.hint || n.plain, hidden: !!n.hidden, bad: !!n.bad, on: !!n.on, mark: MARK(n.truth)}))}))});
   });
 }
@@ -711,9 +810,19 @@ async function insert(k, spot = corner()) {
 }
 const insertMenu = spot => menu(...spot, Object.entries(KIND).map(([k, t]) => h('button', {title: title(HINT[k]), onclick: () => { closeMenu(); insert(k, spot); }}, glyph(k), t)));
 function legend(on = $('#legend').hidden) { if (on && S.tab !== 'map') view('map'); $('#legend').hidden = !on; tell(); }
+/* the controls over the map and the pages say how large, and what the other one can show */
+const VIEW = {};
+function controls() {
+  const pdf = S.tab === 'pdf', on = S.name && (S.tab === 'map' || pdf && S.run?.pages.length); $('#zoom').hidden = !on; if (!on) return;
+  const sel = S.sel, what = sel ? sel.node || (sel.attack ? 'Attack' : 'Inference') : '', run = !pdf && !S.run?.pages.length;
+  VIEW.level.textContent = `${Math.round((pdf ? S.page : S.cam.k) * 100)}%`; VIEW.related.hidden = VIEW.legend.hidden = pdf; VIEW.related.setAttribute('aria-pressed', String(S.related)); VIEW.related.title = S.related ? 'Only the paths through the selection stand out. Click to show everything alike' : 'Let only the paths through the selection stand out';
+  VIEW.across.hidden = !!WEB; VIEW.across.disabled = run; VIEW.across.replaceChildren(h('span', {class: what && 'verb'}, 'Show'), what && h('span', {class: 'what'}, what), pdf ? 'on Map' : 'in PDF'); VIEW.across.title = `${run ? 'Run the paper first' : `Show ${what ? 'the selection' : 'the paper'} ${pdf ? 'on the map' : 'in the PDF'}`} (${KEYS[0]}J)`;
+}
 function furniture() {
   const b = (k, name, fn) => h('button', {title: name, 'aria-label': name, onclick: fn}, icon(k));
-  $('#zoom').replaceChildren(b('minus', 'Zoom Out', () => zoom(1 / 1.2)), b('plus', 'Zoom In', () => zoom(1.2)), b('fit', 'Zoom to Fit', fit), b('help', 'Legend', () => legend()));
+  VIEW.level = h('button', {class: 'level', title: 'Zoom to Fit', onclick: zoomFit}); VIEW.across = h('button', {class: 'across', onclick: across}); VIEW.related = b('paths', 'Only Related Paths', () => setRelated()); VIEW.legend = b('help', 'Legend', () => legend());
+  $('#zoom').replaceChildren(b('minus', 'Zoom Out', () => zoomBy(1 / 1.2)), VIEW.level, b('plus', 'Zoom In', () => zoomBy(1.2)), VIEW.across, VIEW.related, VIEW.legend);
+  new ResizeObserver(() => $('#side').style.setProperty('--low', `${$('#inspector').offsetHeight}px`)).observe($('#inspector'));
   const row = (a, b) => [h('dt', {}, a), h('dd', {}, b)], token = (t, off, neg) => h('span', {class: `tok${off ? ' off' : ''}${neg ? ' neg' : ''}`}, t), op = t => s('svg', {width: 24, height: 24}, s('g', {class: 'op', transform: 'translate(12,12)'}, s('circle', {r: 10}), s('text', {}, t)));
   $('#legend').replaceChildren(h('h2', {}, 'Objects'), h('dl', {}, Object.keys(KIND).map(k => row(glyph(k), `${KIND[k]}: ${HINT[k]}`))), h('h2', {}, 'Arrows'), h('dl', {}, row(arrow('strict'), '=>  strict: proof or derivation'), row(arrow('empirical'), '->  empirical: supported by data'), row(arrow('conjecture'), '~>  conjecture'), row(arrow('attack'), '-x  attacks, or answers a rebuttal'), row(arrow('answers'), 'a conclusion answers a question'), row(meter(2), 'strength reached: the weakest link of the route')),
     h('h2', {}, 'Truth'), h('dl', {}, row(truth({value: 'true', basis: 'computed'}, false), 'true: computed by a test, cited, judged by a named person, or derived from what is true'), row(truth({value: 'true', basis: 'given'}, false), 'taken as true: assumed, given or observed, with nothing here that checks it'), row(truth({value: 'false'}, false), 'false: a test or a person says so'), row(truth({value: 'unknown'}, false), 'undecided')),
@@ -727,10 +836,15 @@ addEventListener('keydown', ev => {
   if (cmd && ev.shiftKey && ev.key.toLowerCase() === 'h' && (!typing || ev.target === code.area)) { ev.preventDefault(); return hideHere(); }
   if (cmd && ev.key.toLowerCase() === 's') { ev.preventDefault(); return look(); }
   if (cmd && ev.key.toLowerCase() === 'z' && (!typing || ev.target === code.area)) { ev.preventDefault(); return ev.shiftKey ? redo() : undo(); }
+  // the menus of the apps for the Mac have these keys, and a browser its own zoom
+  if (cmd && !MAC && !(DESK && /Mac/.test(navigator.platform))) {
+    if (!WEB && ev.key.toLowerCase() === 'j') { ev.preventDefault(); return across(); }
+    if (DESK && '+=-0'.includes(ev.key) && !ev.altKey) { ev.preventDefault(); return ev.key === '0' ? zoomFit() : zoomBy(ev.key === '-' ? 1 / 1.2 : 1.2); }
+  }
   if (typing) return;
   if ((ev.key === 'Backspace' || ev.key === 'Delete') && S.sel && S.tab === 'map' && !ev.target.closest?.('button')) { ev.preventDefault(); if (S.sel.node) { if (node(S.sel.node).start >= 0) commit({op: 'delete_node', id: S.sel.node}); } else commit({op: 'delete_line', line: lineOf(S.sel)}); }
 });
-addEventListener('resize', () => { if (S.name && S.auto && S.tab === 'map') fit(); });
+addEventListener('resize', () => { if (S.name && S.auto && S.tab === 'map') fit(); if (S.name && S.tab === 'pdf') sharpen(); });
 /* before the app closes: finish what is being typed, and save */
 window.finish = async () => { if (!S.name) return true; if (document.activeElement !== code.area) document.activeElement?.blur?.(); await look(); await queue; await chain; return !$('#notice').childElementCount && S.saved === S.text; };
 /* what the menus, the toolbar and the sidebar of the Mac app ask for */
@@ -738,7 +852,7 @@ const tutorial = guard(() => WEB ? open('tutorial/index.html', '_blank', 'noopen
 const ACTS = {
   undo: () => typingElsewhere('undo') || S.name && undo(), redo: () => typingElsewhere('redo') || S.name && redo(), run: () => run(), stop: guard(() => api('progress', {name: S.name, stop: true})), hide: () => S.name && hideHere(), home, new: newPaper, tutorial, save: () => S.name && look(), pdf: savePdf,
   view, insert: k => insert(k), go: key => { for (const x of S.tree || []) for (const y of [x, ...x.items]) if (y.key === key) return y.go(); }, draft: () => { S.draft = !S.draft; tell(); if (S.tab === 'pdf') panel(true); }, full: () => { S.full = !S.full; tell(); if (S.tab === 'pdf') panels.pdfbar?.(); if (S.run) run(); },
-  in: () => zoom(1.2), out: () => zoom(1 / 1.2), fit, legend: () => legend()
+  in: () => zoomBy(1.2), out: () => zoomBy(1 / 1.2), fit: () => zoomFit(), across, related: () => setRelated(), legend: () => legend()
 };
 function typingElsewhere(how) { const e = document.activeElement; if (!e?.matches('input,textarea') || e === code.area) return false; document.execCommand(how); return true; }
 const act = window.act = (what, arg) => { if (document.querySelector('dialog[open]') && !['undo', 'redo'].includes(what)) return; closeMenu(); return ACTS[what]?.(arg); };

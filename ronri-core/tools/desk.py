@@ -155,6 +155,8 @@ def scenario(call, root, lane):
             r = run("sleep.tex", full=full)
             for p in range(1, len(r.get("pages", [])) + 2):
                 ask("page", lambda x: hashlib.sha256(x["data"].encode()).hexdigest(), name="sleep.tex", page=p)
+            for p, k in ((1, 4), (2, 6), (9, 4), (0, 4), (1, 5)):
+                ask("page", lambda x: hashlib.sha256(x["data"].encode()).hexdigest(), name="sleep.tex", page=p, sharp=k)
             for l in (6, 15, 40, 60, 90, 9999):
                 for b in ask("to_page", name="sleep.tex", line=l).get("boxes", [])[:1]:
                     ask("to_line", name="sleep.tex", page=b["page"], x=b["x"] + 1, y=b["y"] + 1.5)

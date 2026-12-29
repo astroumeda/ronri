@@ -16,8 +16,8 @@ from .parts import printable
 STY = os.path.join(os.path.dirname(os.path.abspath(__file__)), "latex")
 UNICODE = re.compile(r"luatexja|ltj[a-z]*article|fontspec|unicode-math|\\directlua|[ぁ-んァ-ヶ一-龥가-힣]")
 PAGES_JS = """ObjC.import('PDFKit');ObjC.import('AppKit');
-function run(a){const d=$.PDFDocument.alloc.initWithURL($.NSURL.fileURLWithPath(a[0])),k=Number(a[2]),max=Number(a[3]),out=[];
-for(let i=0;i<Math.min(d.pageCount,max);i++){const p=d.pageAtIndex(i),b=p.boundsForBox(1),w=Math.round(b.size.width*k),h=Math.round(b.size.height*k);
+function run(a){const d=$.PDFDocument.alloc.initWithURL($.NSURL.fileURLWithPath(a[0])),k=Number(a[2]),first=Number(a[3]),last=Number(a[4]),out=[];
+for(let i=first-1;i<Math.min(d.pageCount,last);i++){const p=d.pageAtIndex(i),b=p.boundsForBox(1),w=Math.round(b.size.width*k),h=Math.round(b.size.height*k);
 const r=$.NSBitmapImageRep.alloc.initWithBitmapDataPlanesPixelsWidePixelsHighBitsPerSampleSamplesPerPixelHasAlphaIsPlanarColorSpaceNameBytesPerRowBitsPerPixel(null,w,h,8,4,true,false,$.NSDeviceRGBColorSpace,0,0);
 const c=$.NSGraphicsContext.graphicsContextWithBitmapImageRep(r);$.NSGraphicsContext.setCurrentContext(c);$.NSColor.whiteColor.set;$.NSRectFill($.NSMakeRect(0,0,w,h));
 const t=$.NSAffineTransform.transform;t.scaleBy(k);t.concat;p.drawWithBoxToContext(1,c.CGContext);
@@ -158,10 +158,10 @@ def read_log(path: str, text: str) -> List[Diag]:
     return out
 
 
-def pages(pdf: str, stem: str, scale: float = 2, limit: int = 80) -> List[Tuple[float, float]]:
+def pages(pdf: str, stem: str, scale: float = 2, first: int = 1, last: int = 80) -> List[Tuple[float, float]]:
     """Render the pages to stem-1.png, stem-2.png, ... and return their sizes in points."""
     if sys.platform == "darwin":
-        got = subprocess.run(["/usr/bin/osascript", "-l", "JavaScript", "-e", PAGES_JS, pdf, stem, str(scale), str(limit)], stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=120)
+        got = subprocess.run(["/usr/bin/osascript", "-l", "JavaScript", "-e", PAGES_JS, pdf, stem, str(scale), str(first), str(last)], stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=120)
         try:
             return [tuple(x) for x in json.loads(got.stdout.decode() or "null")]
         except (ValueError, TypeError):
@@ -169,10 +169,10 @@ def pages(pdf: str, stem: str, scale: float = 2, limit: int = 80) -> List[Tuple[
     gs = shutil.which("gs")
     if not gs:
         raise RunError("showing pages needs Ghostscript")
-    subprocess.run([gs, "-q", "-dSAFER", "-dBATCH", "-dNOPAUSE", "-sDEVICE=png16m", f"-dLastPage={limit}", f"-r{72 * scale}", "-dTextAlphaBits=4", "-dGraphicsAlphaBits=4", f"-sOutputFile={stem}-%d.png", pdf], timeout=180)
+    subprocess.run([gs, "-q", "-dSAFER", "-dBATCH", "-dNOPAUSE", "-sDEVICE=png16m", f"-dFirstPage={first}", f"-dLastPage={last}", f"-r{72 * scale}", "-dTextAlphaBits=4", "-dGraphicsAlphaBits=4", f"-sOutputFile={stem}-{first if first == last else '%d'}.png", pdf], timeout=180)
     out = []
-    while os.path.exists(f"{stem}-{len(out) + 1}.png"):
-        with open(f"{stem}-{len(out) + 1}.png", "rb") as f:
+    while len(out) <= last - first and os.path.exists(f"{stem}-{first + len(out)}.png"):
+        with open(f"{stem}-{first + len(out)}.png", "rb") as f:
             head = f.read(24)
         out.append((int.from_bytes(head[16:20], "big") / scale, int.from_bytes(head[20:24], "big") / scale))
     return out

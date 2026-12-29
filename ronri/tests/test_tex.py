@@ -1,4 +1,5 @@
 """LaTeX as the source: reading, checking, editing in place, running."""
+import base64
 import os
 import random
 import re
@@ -217,6 +218,9 @@ class Running(unittest.TestCase):
         r = self.app.do_run("sleep.tex", SLEEP, programs="allow", commands=["python3 sleep.py", "python3 sleep_figure.py"])
         self.assertEqual((r["ok"], r["diags"]), (True, []))
         self.assertTrue(self.app.do_page("sleep.tex", 1)["data"].startswith("data:image/png"))
+        size = lambda d: int.from_bytes(base64.b64decode(d["data"].split(",")[1][:64])[16:20], "big")
+        plain, sharp = size(self.app.do_page("sleep.tex", 2)), size(self.app.do_page("sleep.tex", 2, sharp=4))
+        self.assertAlmostEqual(sharp / plain, 2, delta=.01)
         line = SLEEP[:SLEEP.index("Forty participants")].count("\n") + 1
         box = self.app.do_to_page("sleep.tex", line)["boxes"][0]
         self.assertIn(self.app.do_to_line("sleep.tex", box["page"], box["x"] + 30, box["y"] + 4)["line"], range(line, line + 9))

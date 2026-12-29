@@ -162,14 +162,14 @@ fn read_log(log: &str, text: &str) -> Vec<Json> {
 }
 
 /// Draws the pages with what the system has: PDFKit on a Mac, else Ghostscript.
-pub fn pages(pdf: &str, stem: &str, scale: f64, most: usize) -> Done<Vec<(f64, f64)>> {
+pub fn pages(pdf: &str, stem: &str, scale: f64, first: usize, last: usize) -> Done<Vec<(f64, f64)>> {
     let number = |x: &Json| match x {
         Json::Num(x) => *x,
         x => x.int().unwrap_or(0) as f64,
     };
     if cfg!(target_os = "macos") {
         let mut c = Command::new("/usr/bin/osascript");
-        c.args(["-l", "JavaScript", "-e", PAGES_JS, pdf, stem, &repr(scale), &most.to_string()]);
+        c.args(["-l", "JavaScript", "-e", PAGES_JS, pdf, stem, &repr(scale), &first.to_string(), &last.to_string()]);
         let got = system::output(&mut c, 120.0).and_then(|x| Json::read(strip(&String::from_utf8_lossy(&x.1))));
         return match got {
             Some(Json::Arr(x)) => Ok(x.iter().map(|s| (number(&s.arr()[0]), number(&s.arr()[1]))).collect()),
@@ -178,10 +178,10 @@ pub fn pages(pdf: &str, stem: &str, scale: f64, most: usize) -> Done<Vec<(f64, f
     }
     let gs = ["gs", "gswin64c", "mgs"].iter().find_map(|x| system::which(x, &[])).ok_or("showing pages needs Ghostscript")?;
     let mut c = Command::new(gs);
-    c.args(["-q", "-dSAFER", "-dBATCH", "-dNOPAUSE", "-sDEVICE=png16m", &format!("-dLastPage={most}"), &format!("-r{}", 72.0 * scale), "-dTextAlphaBits=4", "-dGraphicsAlphaBits=4", &format!("-sOutputFile={}-%d.png", show(stem)), &show(pdf)]);
+    c.args(["-q", "-dSAFER", "-dBATCH", "-dNOPAUSE", "-sDEVICE=png16m", &format!("-dFirstPage={first}"), &format!("-dLastPage={last}"), &format!("-r{}", 72.0 * scale), "-dTextAlphaBits=4", "-dGraphicsAlphaBits=4", &format!("-sOutputFile={}-{}.png", show(stem), if first == last { first.to_string() } else { "%d".into() }), &show(pdf)]);
     system::output(&mut c, 180.0).ok_or("the PDF could not be drawn")?;
     let mut out = vec![];
-    while let Some(x) = Folder.read(&format!("{stem}-{}.png", out.len() + 1)).filter(|x| x.len() > 24) {
+    while let Some(x) = (first + out.len() <= last).then(|| Folder.read(&format!("{stem}-{}.png", first + out.len()))).flatten().filter(|x| x.len() > 24) {
         let side = |k: usize| u32::from_be_bytes(x[k..k + 4].try_into().unwrap()) as f64 / scale;
         out.push((side(16), side(20)));
     }

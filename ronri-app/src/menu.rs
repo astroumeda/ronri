@@ -21,7 +21,7 @@ pub fn make(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
     for (k, (id, name)) in VIEWS.iter().enumerate() {
         view = view.item(&item(&format!("view:{id}"), name, &format!("Cmd+{}", k + 1))?);
     }
-    let view = view.separator().item(&item("in", "Zoom In", "Cmd+Plus")?).item(&item("out", "Zoom Out", "Cmd+-")?).item(&item("fit", "Zoom to Fit", "Cmd+0")?).item(&item("legend", "Show Legend", "")?).separator().fullscreen().build()?;
+    let view = view.separator().item(&item("in", "Zoom In", "Cmd+Plus")?).item(&item("out", "Zoom Out", "Cmd+-")?).item(&item("fit", "Zoom to Fit", "Cmd+0")?).separator().item(&item("across", "Switch Between Map and PDF", "Cmd+J")?).item(&item("related", "Only Related Paths, or Everything", "")?).item(&item("legend", "Show Legend", "")?).separator().fullscreen().build()?;
     let paper = SubmenuBuilder::new(app, "Paper").item(&item("run", "Run", "Cmd+R")?).item(&item("stop", "Stop", "Cmd+.")?).separator().item(&item("full", "Show Hidden Parts in PDF", "")?).item(&item("draft", "Typeset Despite Errors", "")?).separator().item(&item("hide", "Hide in Paper, or Show Again", "Cmd+Shift+H")?).build()?;
     let window = SubmenuBuilder::new(app, "Window").minimize().maximize().separator().bring_all_to_front().build()?;
     let help = SubmenuBuilder::new(app, "Help").item(&item("tutorial", "Ronri Tutorial", "")?).build()?;

@@ -13,6 +13,8 @@ write = lambda f, t: open(f, "w", encoding="utf-8", newline="").write(t)
 read = lambda f: open(f, encoding="utf-8", errors="replace").read() if os.path.exists(f) else ""
 for d in ("second", "tmp", "state"):
     os.makedirs(at(d))
+if shutil.which("node") and subprocess.run(["node", "--check", os.path.join(here, "tools", "test.js")]).returncode:
+    sys.exit("test.js cannot be read")  # the app would only stay silent
 claude = at("claude.cmd" if WIN else "claude")
 write(claude, "@exit /b 1\r\n" if WIN else "#!/bin/sh\nexit 1\n"); os.chmod(claude, 0o755)
 write(at("test.js"), read(os.path.join(here, "tools", "test.js")).replace("@SECOND@", at("second").replace("\\", "/")))
@@ -21,8 +23,8 @@ if WIN:
 env = {**os.environ, "RONRI_HOME": at("first"), "RONRI_STATE": at("state"), "RONRI_CLAUDE": claude, "RONRI_TEST": at("test.js"), "RONRI_TEST_OUT": at("out"), **{k: at("tmp") for k in (("TEMP", "TMP") if WIN else ("TMPDIR",))}}
 app = sys.argv[2] if len(sys.argv) > 2 else os.path.join(here, "target", "release", "Ronri" + ".exe" * WIN)
 p = subprocess.Popen([app], env=env, stdout=open(at("log"), "w"), stderr=subprocess.STDOUT)
-end, peak = time.time() + (240 if WIN else 75), 0
-while p.poll() is None and time.time() < end:
+end, peak = time.time() + (360 if WIN else 150), 0
+while p.poll() is None and time.time() < end and '["the test itself"' not in read(at("out")):
     if not WIN:
         size = subprocess.run(["ps", "-o", "rss=", "-p", str(p.pid)], capture_output=True, text=True).stdout.strip()
         peak = max(peak, int(size or 0))

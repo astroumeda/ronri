@@ -407,7 +407,11 @@ final class Shell: NSObject, NSToolbarDelegate, NSOutlineViewDataSource, NSOutli
         case "legend":
             i.title = flag("legend") ? "Hide Legend" : "Show Legend"
             return onPaper
-        case "in", "out", "fit": return onPaper && state["tab"] as? String == "map"
+        case "in", "out", "fit": return onPaper && (state["tab"] as? String == "map" || state["tab"] as? String == "pdf" && flag("pdf"))
+        case "across": return onPaper && flag("pdf")
+        case "related":
+            i.state = flag("related") ? .on : .off
+            return onPaper
         default: return onPaper
         }
     }
@@ -442,7 +446,7 @@ final class Shell: NSObject, NSToolbarDelegate, NSOutlineViewDataSource, NSOutli
         add(NSMenu(title: "File"), [command("New Paper…", "new", "n", symbol: "square.and.pencil"), command("Show All Papers", "home", "o", [.command, .shift], symbol: "folder"), .separator(), item("Change Folder…", #selector(AppDelegate.chooseFolder), "o", symbol: "folder.badge.gearshape", target: app), item("Show in Finder", #selector(AppDelegate.showFolder), symbol: "macwindow", target: app), .separator(), item("Close", #selector(NSWindow.performClose(_:)), "w", symbol: "xmark"), command("Save", "save", "s"), command("Versions", "view", arg: "versions", symbol: "clock.arrow.circlepath"), command("Save PDF", "pdf", symbol: "square.and.arrow.down")])
         add(NSMenu(title: "Edit"), [command("Undo", "undo", "z", symbol: "arrow.uturn.backward"), command("Redo", "redo", "z", [.command, .shift], symbol: "arrow.uturn.forward"), .separator(), item("Cut", #selector(NSText.cut(_:)), "x", symbol: "scissors"), item("Copy", #selector(NSText.copy(_:)), "c", symbol: "document.on.document"), item("Paste", #selector(NSText.paste(_:)), "v", symbol: "document.on.clipboard"), item("Delete", #selector(NSText.delete(_:)), symbol: "trash"), item("Select All", #selector(NSText.selectAll(_:)), "a")])
         let toolbar = item("Customize Toolbar…", #selector(NSWindow.runToolbarCustomizationPalette(_:)))
-        add(NSMenu(title: "View"), ids.enumerated().map { command(names[$0.offset], "view", arg: $0.element, String($0.offset + 1)) } + [.separator(), command("Zoom In", "in", "+", symbol: "plus.magnifyingglass"), command("Zoom Out", "out", "-", symbol: "minus.magnifyingglass"), command("Zoom to Fit", "fit", "0"), command("Show Legend", "legend", symbol: "questionmark.circle"), .separator(), item("Show Sidebar", #selector(NSSplitViewController.toggleSidebar(_:)), "s", [.command, .control], symbol: "sidebar.leading"), toolbar, item("Enter Full Screen", #selector(NSWindow.toggleFullScreen(_:)), "f", [.command, .control], symbol: "arrow.up.left.and.arrow.down.right")])
+        add(NSMenu(title: "View"), ids.enumerated().map { command(names[$0.offset], "view", arg: $0.element, String($0.offset + 1)) } + [.separator(), command("Zoom In", "in", "+", symbol: "plus.magnifyingglass"), command("Zoom Out", "out", "-", symbol: "minus.magnifyingglass"), command("Zoom to Fit", "fit", "0"), .separator(), command("Switch Between Map and PDF", "across", "j", symbol: "arrow.left.arrow.right"), command("Only Related Paths", "related"), command("Show Legend", "legend", symbol: "questionmark.circle"), .separator(), item("Show Sidebar", #selector(NSSplitViewController.toggleSidebar(_:)), "s", [.command, .control], symbol: "sidebar.leading"), toolbar, item("Enter Full Screen", #selector(NSWindow.toggleFullScreen(_:)), "f", [.command, .control], symbol: "arrow.up.left.and.arrow.down.right")])
         add(insertMenu)
         add(NSMenu(title: "Paper"), [command("Run", "run", "r", symbol: "play"), command("Stop", "stop", ".", symbol: "stop"), .separator(), command("Show Hidden Parts in PDF", "full"), command("Typeset Despite Errors", "draft"), .separator(), command("Hide in Paper, or Show Again", "hide", "h", [.command, .shift], symbol: "eye.slash")])
         NSApp.windowsMenu = add(NSMenu(title: "Window"), [item("Minimize", #selector(NSWindow.performMiniaturize(_:)), "m"), item("Zoom", #selector(NSWindow.performZoom(_:))), .separator(), item("Bring All to Front", #selector(NSApplication.arrangeInFront(_:)))])

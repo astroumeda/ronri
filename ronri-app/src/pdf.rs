@@ -5,14 +5,14 @@ use windows::Data::Pdf::{PdfDocument, PdfPageRenderOptions};
 use windows::Storage::StorageFile;
 use windows::Storage::Streams::{DataReader, InMemoryRandomAccessStream};
 
-pub fn pages(pdf: &str, stem: &str, scale: f64, most: usize) -> std::result::Result<Vec<(f64, f64)>, String> {
-    draw(pdf, stem, scale, most).map_err(|e| format!("the PDF could not be drawn: {}", e.message()))
+pub fn pages(pdf: &str, stem: &str, scale: f64, first: usize, last: usize) -> std::result::Result<Vec<(f64, f64)>, String> {
+    draw(pdf, stem, scale, first, last).map_err(|e| format!("the PDF could not be drawn: {}", e.message()))
 }
-fn draw(pdf: &str, stem: &str, scale: f64, most: usize) -> Result<Vec<(f64, f64)>> {
+fn draw(pdf: &str, stem: &str, scale: f64, first: usize, last: usize) -> Result<Vec<(f64, f64)>> {
     let file = StorageFile::GetFileFromPathAsync(&HSTRING::from(native(pdf).as_os_str()))?.join()?;
     let doc = PdfDocument::LoadFromFileAsync(&file)?.join()?;
     let mut out = vec![];
-    for k in 0..doc.PageCount()?.min(most as u32) {
+    for k in first as u32 - 1..doc.PageCount()?.min(last as u32) {
         let page = doc.GetPage(k)?;
         // Windows measures a page in 96 to the inch; everything else here counts 72
         let size = page.Size()?;

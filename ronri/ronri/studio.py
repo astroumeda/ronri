@@ -332,7 +332,7 @@ class App:
         if ext == ".pdf":
             stem = os.path.join(self.build(name), "picture-" + digest(full + str(os.path.getmtime(full))))
             if not os.path.exists(stem + "-1.png"):
-                run.pages(full, stem, 1.5, 1)
+                run.pages(full, stem, 1.5, 1, 1)
             full, ext = stem + "-1.png", ".png"
         kind = {".png": "png", ".jpg": "jpeg", ".jpeg": "jpeg"}.get(ext)
         if not kind:
@@ -417,9 +417,18 @@ class App:
             subprocess.Popen(["open", "-t", full])
         return {}
 
-    def do_page(self, name: str, page: int) -> dict:
+    def do_page(self, name: str, page: int, sharp: int = 0) -> dict:
+        """The picture of a page. With sharp=4 or 6 one with more dots, for a page that is shown enlarged."""
+        build, page = self.build(name), int(page)
+        file = os.path.join(build, f"page-{page}.png")
+        if sharp in (4, 6):
+            stem = os.path.join(build, f"page-x{sharp}")
+            with self.lock:
+                if os.path.exists(file) and not os.path.exists(f"{stem}-{page}.png"):
+                    run.pages(os.path.join(build, "paper.pdf"), stem, sharp, page, page)
+            file = f"{stem}-{page}.png"
         try:
-            with open(os.path.join(self.build(name), f"page-{int(page)}.png"), "rb") as f:
+            with open(file, "rb") as f:
                 return dict(data="data:image/png;base64," + base64.b64encode(f.read()).decode())
         except OSError:
             raise LibraryError("that page is not there any more. Run the paper again")

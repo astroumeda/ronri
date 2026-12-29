@@ -24,8 +24,8 @@ pub use system::{home, inner, native, opened_by_a_person};
 pub use run::state_folder;
 
 type Done<T> = Result<T, String>;
-/// Draws the pages of a PDF to stem-1.png, stem-2.png, … and says how large they are, in points.
-pub type Draw = fn(pdf: &str, stem: &str, scale: f64, most: usize) -> Done<Vec<(f64, f64)>>;
+/// Draws the pages of a PDF from the first to the last wanted to stem-1.png, stem-2.png, … and says how large they are, in points.
+pub type Draw = fn(pdf: &str, stem: &str, scale: f64, first: usize, last: usize) -> Done<Vec<(f64, f64)>>;
 /// Formulas can be nested as deeply as the text has room; more than this is no formula.
 const DEEP: usize = 4000;
 
@@ -274,7 +274,18 @@ impl Desk {
             }
             "picture" => self.picture(name, b),
             "page" => {
-                let file = joined(&self.build(name)?, &format!("page-{}.png", number(b, "page") as i64));
+                let (build, page) = (self.build(name)?, number(b, "page") as i64);
+                let mut file = joined(&build, &format!("page-{page}.png"));
+                // one with more dots, for a page that is shown enlarged
+                if let k @ (4 | 6) = number(b, "sharp") as i64 {
+                    let stem = joined(&build, &format!("page-x{k}"));
+                    let sharp = format!("{stem}-{page}.png");
+                    let _latex = hold(&self.latex);
+                    if page > 0 && Folder.is_file(&file) && !Folder.is_file(&sharp) {
+                        (self.draw)(&joined(&build, "paper.pdf"), &stem, k as f64, page as usize, page as usize)?;
+                    }
+                    file = sharp;
+                }
                 let data = Folder.read(&file).ok_or("that page is not there any more. Run the paper again")?;
                 Ok(obj! {"data": format!("data:image/png;base64,{}", base64(&data))})
             }
@@ -402,7 +413,7 @@ impl Desk {
             }
         }
         let sizes = match &pdf {
-            Some(pdf) => (self.draw)(pdf, &joined(&build, "page"), 2.0, 80)?,
+            Some(pdf) => (self.draw)(pdf, &joined(&build, "page"), 2.0, 1, 80)?,
             None => vec![],
         };
         let ok = pdf.is_some() && !diags.iter().any(|d| text(d, "level") == "error");
@@ -423,7 +434,7 @@ impl Desk {
         let stem = joined(&self.build(name)?, &format!("picture-{}", &code::sha256(format!("{full}{}", Folder.time(&full)).as_bytes())[..16]));
         let file = format!("{stem}-1.png");
         if !Folder.is_file(&file) {
-            (self.draw)(&full, &stem, 1.5, 1)?;
+            (self.draw)(&full, &stem, 1.5, 1, 1)?;
         }
         Ok(obj! {"data": Folder.read(&file).map_or(String::new(), |d| format!("data:image/png;base64,{}", base64(&d)))})
     }
