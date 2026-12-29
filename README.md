@@ -1,14 +1,17 @@
 # Ronri
 
-**Ronri checks a LaTeX paper the way a compiler checks a program: do the numbers in the text match the tables and the analysis, and does each conclusion rest on what the paper actually shows?**
+**A LaTeX paper you can run.** You write down in your `.tex` file what supports what. Then you run the paper like a program: Ronri runs your analysis, compares the numbers, and shows which conclusions still stand.
 
-You name the claims, the evidence and the assumptions in your `.tex` file and say what supports what. Ronri then reports, for example:
+AI can write a convincing paragraph about anything, so good prose no longer shows that the reasoning behind it is sound. Code has compilers and tests to catch mistakes. Ronri gives a paper something like them.
 
-- a number in the text that differs from the table or from the output of your script
-- a conclusion that is stated more strongly than its support allows
-- an assumption that the conclusion needs but does not mention
-- a claim that nothing supports, a circular argument, an objection left without an answer
-- a revision, by a co-author or an AI, that made a conclusion weaker
+With it you can:
+
+- **run the analysis from the paper**, and let a claim hold only if the result says so
+- **keep the numbers right**, in the text and in the tables, along with units, percentages and p values
+- **find gaps in the argument**: missing support, assumptions you did not mention, circular reasoning, objections left without an answer, conclusions stronger than their evidence
+- **see the argument** as a map of what each conclusion rests on
+- **reuse an argument**, such as a controlled experiment, by writing it once as a function
+- **revise safely**: see which conclusions became weaker after a co-author or an AI changed the text
 
 **[Try it in your browser](https://astroumeda.github.io/ronri/try/)**, or see the [website](https://astroumeda.github.io/ronri/) ([日本語](https://astroumeda.github.io/ronri/ja/)).
 
@@ -33,6 +36,14 @@ This example is broken on purpose. Two of the eight errors it reports:
 error[value]: the text says 12.1, but tab:recall["Deprived","Recall"] is 11.2
 error[overclaim]: K1 is declared strict, but the argument only reaches conjecture
 ```
+
+The example `sleep.tex` has no errors. Its numbers come from a script, so you can run it:
+
+```bash
+ronri test --allow-code ronri/examples/sleep.tex
+```
+
+If you then change the recalled words in `sleep.csv` and run it again, Ronri tells you which numbers are out of date and whether the claim still holds.
 
 Then open the editor, with the examples in it:
 
