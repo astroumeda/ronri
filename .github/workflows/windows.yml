@@ -17,11 +17,17 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - run: rustup toolchain install 1.94.0 --profile minimal --no-self-update
+      - uses: actions/cache@v5
+        with:
+          path: |
+            ~/.cargo/registry
+            ronri-app/target
+          key: app-${{ hashFiles('ronri-app/Cargo.lock', 'ronri-app/Cargo.toml') }}
       - run: cargo build --release --locked
         working-directory: ronri-app
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         with:
           name: Ronri-Windows
           path: ronri-app/target/release/Ronri.exe
@@ -30,8 +36,14 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 40
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - run: rustup toolchain install 1.94.0 --profile minimal --no-self-update
+      - uses: actions/cache@v5
+        with:
+          path: |
+            ~/.cargo/registry
+            ronri-app/target
+          key: test-${{ hashFiles('ronri-app/Cargo.lock', 'ronri-app/Cargo.toml') }}
       - name: The core
         run: cargo test --release --lib
         working-directory: ronri-core
@@ -59,11 +71,23 @@ jobs:
         run: python ronri-app\tools\test.py "$env:RUNNER_TEMP\論 文\apptest"
         env:
           PYTHONUTF8: 1
+      - name: The same answers as on a Mac
+        if: always()
+        continue-on-error: true
+        working-directory: ronri-core
+        run: |
+          cargo build --release
+          python tools\desk.py ..\ronri "$env:RUNNER_TEMP\desk" --against tests\mac.json > "$env:RUNNER_TEMP\desk.txt"
+          Get-Content -Tail 1 "$env:RUNNER_TEMP\desk.txt"
+          exit 0
+        env:
+          PYTHONUTF8: 1
       - if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: test
           path: |
+            ${{ runner.temp }}/desk.txt
             ${{ runner.temp }}/*/apptest/out*
             ${{ runner.temp }}/*/apptest/log
           retention-days: 7

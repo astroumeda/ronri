@@ -2,8 +2,18 @@
 what they answer and what they leave behind: programs, LaTeX, pages, versions, git, and the claude command (a stand-in).
 
     /usr/bin/python3 tools/desk.py ../ronri WORK_FOLDER
+
+On another system, where there is no Python version to ask, the answers of this one are compared with those it gave on a Mac:
+
+    /usr/bin/python3 tools/desk.py ../ronri WORK_FOLDER --write tests/mac.json      (on the Mac)
+    python tools\\desk.py ..\\ronri WORK_FOLDER --against tests\\mac.json             (there)
 """
 import hashlib, itertools, json, os, re, shutil, subprocess, sys, threading, time
+import io
+WIN = os.name == "nt"
+if WIN:
+    sys.stdout.reconfigure(encoding="utf-8")
+open = lambda f, mode="r", **k: io.open(f, mode, **(k if "b" in mode else {"encoding": "utf-8", **k}))
 PY, WORK = os.path.abspath(sys.argv[1]), os.path.realpath(sys.argv[2])
 sys.path.insert(0, PY)
 CORE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -56,8 +66,9 @@ def make(at):
     put("crlf.tex", (HEAD + "One.\nTwo.\n" + TAIL).replace("\n", "\r\n")); put("old.ronri", "question Q: 問い\nconclusion K: 結論\n    answers: Q\ngiven M: 既知\n    cite: k\nM => K\n")
     put("notes.tex", "\\section{only a part}\n"); put("deep/a/b/four.tex", paper()); put("deep/a/b/c/five.tex", paper())
     open(os.path.join(at, "latin.tex"), "wb").write(HEAD.encode() + b"caf\xe9" + TAIL.encode())
-    os.symlink("/etc", os.path.join(at, "away")); os.symlink(os.path.join(os.path.dirname(at), "outside.tex"), os.path.join(at, "link.tex"))
-    os.makedirs(os.path.join(at, "prog/sub/.venv/bin")); os.symlink("/usr/bin/python3", os.path.join(at, "prog/sub/.venv/bin/python"))
+    os.symlink(os.environ["SystemRoot"] if WIN else "/etc", os.path.join(at, "away"), target_is_directory=True); os.symlink(os.path.join(os.path.dirname(at), "outside.tex"), os.path.join(at, "link.tex"))
+    if not WIN:
+        os.makedirs(os.path.join(at, "prog/sub/.venv/bin")); os.symlink("/usr/bin/python3", os.path.join(at, "prog/sub/.venv/bin/python"))
     put("prog/sub/x.py", "print('x = 1')\n"); put("prog/sub/p.tex", paper('  code x = run("x.py")'))
     git = lambda *a: subprocess.run(["git", "-c", "user.name=A", "-c", "user.email=a@b", "-c", "commit.gpgsign=false", *a], cwd=os.path.join(at, "repo"), check=True, capture_output=True, env={**os.environ, "GIT_AUTHOR_DATE": "2026-01-02T03:04:05", "GIT_COMMITTER_DATE": "2026-01-02T03:04:05", "GIT_CONFIG_GLOBAL": "/dev/null"})
     put("repo/in/p.tex", HEAD + "\\input{part}\n" + TAIL); put("repo/in/part.tex", "One.\n"); git("init", "-q"); git("add", "."); git("commit", "-qm", "first é")
@@ -100,7 +111,7 @@ class Python:
 
 class Rust:
     def __init__(self, root, env):
-        self.p = subprocess.Popen([os.path.join(CORE, "target/release/ronri-core"), "serve", root], stdin=subprocess.PIPE, stdout=subprocess.PIPE, env=env)
+        self.p = subprocess.Popen([os.path.join(CORE, "target", "release", "ronri-core" + ".exe" * WIN), "serve", root], stdin=subprocess.PIPE, stdout=subprocess.PIPE, env=env)
         self.n, self.got, self.lock = itertools.count(), {}, threading.Condition()
         threading.Thread(target=self.listen, daemon=True).start()
 
@@ -218,7 +229,11 @@ def tidy(x, root, key=""):
     if isinstance(x, (list, tuple)):
         return [tidy(v, root) for v in x]
     if isinstance(x, str):
+        if WIN:
+            own = root.replace("\\", "/")
+            x = x.replace("/" + own, root).replace(own, root)
         x = re.sub(r'(?<=t = )\d{19}|\d{19}', "<ns>", x.replace(root, "ROOT"))
+        x = x.replace("\r\n", "\n") if WIN and key == "log" else x
         return re.sub(r"\S*/ronri-build-\w+", "BUILD", x)
     return re.sub(r"\d{19}", "0", str(x)) if isinstance(x, int) and x > 1 << 58 else x
 
@@ -241,7 +256,7 @@ def left(root):
         subs[:] = [s for s in subs if s != ".git" and not os.path.islink(os.path.join(d, s))]
         for f in files:
             p = os.path.join(d, f)
-            rel = re.sub(r"\d{8}-\d{6}-[0-9a-f]{4}", "ID", os.path.relpath(p, root))
+            rel = re.sub(r"\d{8}-\d{6}-[0-9a-f]{4}", "ID", os.path.relpath(p, root)).replace(os.sep, "/")
             if os.path.islink(p) or rel.endswith(".pdf"):
                 out[rel] = "file"; continue
             data = open(p, "rb").read()
@@ -250,14 +265,18 @@ def left(root):
 
 
 def main():
+    more = dict(zip(sys.argv[3::2], sys.argv[4::2])); known = more.get("--against")
+    if known:
+        known = json.load(open(os.path.abspath(known)))
     shutil.rmtree(WORK, ignore_errors=True); os.makedirs(WORK)
     fake = os.path.join(WORK, "claude"); open(fake, "w").write(FAKE); os.chmod(fake, 0o755); open(os.path.join(WORK, "outside.tex"), "w").write(paper())
-    lanes = ["sleep", "others", "programs", "latex", "files", "git", "claude"]
+    lanes = ["sleep", "others", "programs", "latex", "files", "git", "claude"][:-1 if known else None]  # the stand-in for claude is a script for a Mac
     os.environ.update(RONRI_CLAUDE=fake, PYTHONDONTWRITEBYTECODE="1", RONRI_STATE=os.path.join(WORK, "state-py"), RONRI_CLAUDE_CONFIG=os.path.join(WORK, "none.json"))
-    Python(os.path.join(WORK, "x"))
+    if not known:
+        Python(os.path.join(WORK, "x"))
     make(os.path.join(WORK, "start")); got, work = {}, []
     for lane in lanes:
-        for side in ("py", "rs"):
+        for side in ("rs",) if known else ("py", "rs"):
             root = os.path.join(WORK, f"{side}-{lane}"); shutil.copytree(os.path.join(WORK, "start"), root, symlinks=True)
             env = {**os.environ, "RONRI_STATE": os.path.join(WORK, f"state-rs-{lane}")}
 
@@ -278,6 +297,10 @@ def main():
         with gate:
             t.run()
     ts = [threading.Thread(target=gated, args=(t,)) for t in work]; [t.start() for t in ts]; [t.join() for t in ts]
+    if known:
+        got.update({("py", k): v for k, v in known.items()}); [got.update({("rs", k): json.loads(json.dumps(got["rs", k]))}) for k in lanes]
+    if "--write" in more:
+        json.dump({k: got["rs", k] for k in lanes}, open(more["--write"], "w"), ensure_ascii=False, separators=(",", ":"))
     n = bad = 0
     for lane in lanes:
         (a, x), (b, y) = got["py", lane], got["rs", lane]
