@@ -35,7 +35,7 @@ jobs:
           retention-days: 14
   test:
     runs-on: windows-latest
-    timeout-minutes: 40
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v5
       - run: rustup toolchain install 1.94.0 --profile minimal --no-self-update
@@ -52,6 +52,8 @@ jobs:
         run: cargo build --release --locked --features selftest
         working-directory: ronri-app
       - name: MiKTeX
+        id: tex
+        timeout-minutes: 10
         run: |
           choco install miktex --no-progress -y | Select-Object -Last 5
           $bin = "C:\Program Files\MiKTeX\miktex\bin\x64"
@@ -61,6 +63,7 @@ jobs:
           & "$bin\initexmf.exe" --set-config-value=[MPM]AutoInstall=1
           & "$bin\pdflatex.exe" --version
       - name: The packages the example needs
+        timeout-minutes: 5
         continue-on-error: true
         run: |
           $d = "$env:RUNNER_TEMP\warm"; mkdir $d | Out-Null
@@ -73,7 +76,7 @@ jobs:
         env:
           PYTHONUTF8: 1
       - name: The same answers as on a Mac
-        if: always()
+        if: always() && steps.tex.outcome == 'success'
         continue-on-error: true
         working-directory: ronri-core
         run: |
