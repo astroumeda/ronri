@@ -1,0 +1,13 @@
+.DS_Store
+__pycache__/
+/.claude/
+/ronri-web/
+/ronri/dist/
+/ronri/tutorial-ja/
+/ronri-core/target/
+# 130 MB, made again with ronri-core/tools/record.sh
+/ronri-core/golden/
+/ronri-app/target/
+/ronri-app/page/
+/ronri-app/gen/
+/ronri-app/dist/

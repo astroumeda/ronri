@@ -1,0 +1,36 @@
+% An ordinary LaTeX paper, without any markup of Ronri, to try Mark Up This Paper on. Its people and numbers are invented.
+\documentclass{article}
+\usepackage{graphicx}
+\title{One Night Without Sleep}
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Sleep is thought to support memory. We show that one night without sleep lowers recall.
+\end{abstract}
+
+\section{Introduction}
+Earlier work has shown that sleep supports memory \cite{rasch2013}. Here we ask whether one night without sleep is enough to lower recall.
+
+\section{Methods}
+Forty students learned a list of 24 words. We assume that the two groups were equally good at learning words.
+
+\section{Results}
+Recall was significantly lower after a night without sleep than after normal sleep (Table~\ref{tab:words}), $t(38) = 4.21$, $p < .001$. Reaction times did not differ, $t(38) = 1.32$, $p = .32$.
+
+\begin{table}
+  \centering
+  \begin{tabular}{lr}
+    Group & Words \\
+    Sleep & 14.2 \\
+    No sleep & 8.6 \\
+  \end{tabular}
+  \caption{Words recalled the next evening.}\label{tab:words}
+\end{table}
+
+\section{Conclusion}
+Taken together, these results suggest that one night without sleep impairs memory. One limitation is that all participants were students.
+
+\bibliographystyle{plain}
+\bibliography{references}
+\end{document}

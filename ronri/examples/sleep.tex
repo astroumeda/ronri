@@ -1,0 +1,121 @@
+\documentclass[11pt]{article}
+\usepackage{amsmath,graphicx,booktabs}
+\usepackage{ronri}
+
+% A passing example. The experiment and its data are invented; the numbers are computed from them by sleep.py.
+\title{Does Sleep Loss Impair Memory Consolidation?}
+\author{An Example}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\states{}{Sleep is thought to stabilise new memories.}
+\states{Q1}{We ask whether losing one night of sleep impairs consolidation.}
+\states{C1}{Participants who stayed awake recalled \val{stats["difference"]}{6.6} fewer words than controls,}
+\states{C2}{while their attention did not differ.}
+\states{K1}{These data suggest that sleep loss impairs memory consolidation.}
+\end{abstract}
+
+\section{Introduction}
+
+\begin{given}[cite=rasch2013]{G1}
+Newly formed memories are reactivated during sleep~\cite{rasch2013}.
+\end{given}
+If this reactivation matters, a night without sleep should leave a trace.
+\begin{question}{Q1}
+Does sleep loss impair memory consolidation?
+\end{question}
+
+\section{Methods}
+
+Forty participants learned a list of 24 words and were tested the next evening.
+Half of them, drawn by lot, slept at home and half stayed awake under supervision.
+\begin{assumption}[judged=true, by={An Example}, why={they were assigned by lot}]{A1}
+The two groups were alike in every respect other than sleep.
+\end{assumption}
+\begin{assumption}{A2}
+The number of recalled words reflects how well the list was consolidated.
+\end{assumption}
+
+\begin{hidden}
+The words were common nouns of two syllables, shown one at a time in a random order.
+Everyone saw the list twice, and wrote down in the evening what they remembered.
+% Kept here, but printed only with "Full": see \begin{hidden} in the README.
+\end{hidden}
+
+\section{Results}
+
+\begin{logic}
+  code stats = run("sleep.py", reads="sleep.csv")
+  code plot = run("sleep_figure.py", reads="sleep.csv", makes="sleep-recall.pdf")
+  assert tab:recall == stats
+\end{logic}
+
+\begin{table}[ht]
+  \centering
+  \begin{tabular}{lrr}
+    \toprule
+    Group & Recall & Reaction time (ms) \\
+    \midrule
+    Control & 17.8 & 312 \\
+    Deprived & 11.2 & 318 \\
+    \bottomrule
+  \end{tabular}
+  \caption{Mean number of recalled words and mean reaction time in the attention task.}
+  \label{tab:recall}
+\end{table}
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=.55\linewidth]{sleep-recall}
+  \caption{Recalled words per participant. Bars show the group means.}
+  \label{fig:recall}
+\end{figure}
+
+\begin{claim}[test={stats["p", "Recall"] < 0.05}]{C1}
+Sleep loss lowered recall: the deprived group remembered
+\val{tab:recall["Deprived","Recall"]}{11.2} words and the control group
+\val{tab:recall["Control","Recall"]}{17.8}
+(permutation test, $p=\val{stats["p","Recall"]}{0.0002}$; Table~\ref{tab:recall}, Figure~\ref{fig:recall}).
+\end{claim}
+
+\begin{claim}{C2}
+Attention was comparable, with reaction times of
+\val{tab:recall["Control","Reaction"]}{312} and \val{tab:recall["Deprived","Reaction"]}{318}~ms.
+\end{claim}
+
+\begin{logic}
+  tab:recall, fig:recall ->[A1] C1 when stats["difference"] > 5
+  tab:recall -> C2 when abs(tab:recall["Control","Reaction"] - tab:recall["Deprived","Reaction"]) < 10
+\end{logic}
+
+\section{Discussion}
+
+\begin{rebuttal}{R1}
+One might object that tired participants simply paid less attention during the test.
+\end{rebuttal}
+The attention task speaks against this.
+\begin{rebuttal}[concede]{R2}
+We tested only young adults, so the effect may not hold at other ages.
+\end{rebuttal}
+
+\section{Conclusion}
+
+\begin{conclusion}[answers=Q1, strength=empirical, under={A1, A2, R2}]{K1}
+Sleep loss impairs memory consolidation.
+\end{conclusion}
+This holds as far as the two groups were comparable and recall is a fair measure of consolidation.
+
+\begin{logic}
+  R1 -x C1
+  C2 -x R1
+  R2 -x K1
+  C1, G1 ->[A2] K1
+\end{logic}
+
+\bibliographystyle{plain}
+\bibliography{references}
+
+\end{document}

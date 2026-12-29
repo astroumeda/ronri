@@ -1,0 +1,3 @@
+# so that the program for Windows needs no other package of Microsoft to start
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]

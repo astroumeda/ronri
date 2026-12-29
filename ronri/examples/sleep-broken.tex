@@ -1,0 +1,82 @@
+\documentclass[11pt]{article}
+\usepackage{booktabs}
+\usepackage{ronri}
+
+% Broken on purpose. Run it and repair it. All numbers are invented.
+\title{A Paper that Does Not Hold Together}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Sleep matters to everyone.
+\states{K1}{We prove that sleep is necessary for memory.}
+\end{abstract}
+
+\section{Introduction}
+
+\begin{question}{Q1}
+Is sleep necessary for memory?
+\end{question}
+\begin{question}{Q2}
+Can a nap make up for lost sleep?
+\end{question}
+
+\section{Results}
+
+\begin{table}[ht]
+  \centering
+  \begin{tabular}{lr}
+    \toprule
+    Group & Recall \\
+    \midrule
+    Control & 18.7 \\
+    Deprived & 11.2 \\
+    \bottomrule
+  \end{tabular}
+  \caption{Mean number of recalled words.}
+  \label{tab:recall}
+\end{table}
+
+\begin{assumption}{A1}
+The two groups were alike in every respect other than sleep.
+\end{assumption}
+\begin{claim}{C1}
+Sleep loss lowered recall from 17.8 to \val{tab:recall["Deprived","Recall"]}{12.1} words (Table~\ref{tab:recall}).
+\end{claim}
+\begin{claim}{C2}
+Memory needs reactivation during sleep.
+\end{claim}
+\begin{claim}{C3}
+Reactivation during sleep strengthens memory.
+\end{claim}
+\begin{claim}[test={stats["p", "Reaction time"] < 0.05}]{C6}
+The deprived group also reacted more slowly.
+\end{claim}
+\begin{claim}{C4}
+A nap restores memory.
+\end{claim}
+\begin{rebuttal}{R1}
+The deprived group may simply have paid less attention.
+\end{rebuttal}
+
+\section{Conclusion}
+
+\begin{conclusion}[answers=Q1, strength=strict]{K1}
+Sleep is necessary for memory.
+\end{conclusion}
+
+\begin{logic}
+  from std import controlled_experiment
+  code stats = run("sleep.py", reads="sleep.csv")
+  assert tab:recall == stats
+  tab:recall ->[A1] C1
+  C2 -> C3
+  C3 -> C2
+  C1, C2, C4, C6 ~> K1
+  R1 -x C1
+  tab:recall -> C5
+\end{logic}
+
+\end{document}

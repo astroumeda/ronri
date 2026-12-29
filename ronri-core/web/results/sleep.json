@@ -1,0 +1,46 @@
+{
+ "stats": {
+  "command": "python3 sleep.py",
+  "time": "2026-12-29 02:33:22",
+  "ok": true,
+  "error": "",
+  "log": "{\"Control\": {\"n\": 20, \"Recall\": 17.8, \"Reaction time\": 312.0}, \"Deprived\": {\"n\": 20, \"Recall\": 11.2, \"Reaction time\": 318.0}, \"difference\": 6.600000000000001, \"p\": {\"Recall\": 0.0001999600079984003, \"Reaction time\": 0.46930613877224553}}",
+  "key": "f619a72d9cb4e38425addc3f",
+  "program": "python3",
+  "seconds": 0.21,
+  "values": {
+   "Control": {
+    "n": 20,
+    "Recall": 17.8,
+    "Reaction time": 312.0
+   },
+   "Deprived": {
+    "n": 20,
+    "Recall": 11.2,
+    "Reaction time": 318.0
+   },
+   "difference": 6.600000000000001,
+   "p": {
+    "Recall": 0.0001999600079984003,
+    "Reaction time": 0.46930613877224553
+   }
+  },
+  "grid": null,
+  "unstable": []
+ },
+ "plot": {
+  "command": "python3 sleep_figure.py",
+  "time": "2026-12-29 02:33:23",
+  "ok": true,
+  "error": "",
+  "log": "participants = 40",
+  "key": "5adfc8af3ede46d66b194497",
+  "program": "python3",
+  "seconds": 0.05,
+  "values": {
+   "participants": 40
+  },
+  "grid": null,
+  "unstable": []
+ }
+}

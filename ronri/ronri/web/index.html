@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ronri</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header id="bar"></header>
+<div id="notice" role="status"></div>
+<main id="main">
+  <nav id="outline" aria-label="Outline"></nav>
+  <section id="source" aria-label="Source"><div id="editor"></div><div id="status"></div></section>
+  <div id="split" role="separator" aria-orientation="vertical"></div>
+  <section id="side">
+    <div id="map" aria-label="Argument map">
+      <div id="stage"><svg id="edges"></svg><div id="nodes"></div></div>
+      <div id="zoom" class="float"></div>
+      <div id="legend" class="float" hidden></div>
+      <div id="inspector" hidden></div>
+      <div id="bare" hidden></div>
+    </div>
+    <div id="panel" hidden></div>
+  </section>
+</main>
+<div id="home" hidden></div>
+<div id="menu" hidden></div>
+<div id="toast" role="status"></div>
+<script src="/editor.js"></script>
+<script src="/app.js"></script>
+</body>
+</html>

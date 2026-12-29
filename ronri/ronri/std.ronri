@@ -1,0 +1,55 @@
+# Standard argument patterns:  from std import controlled_experiment
+# The string after a parameter is the critical question the writer has to be able to answer.
+
+def controlled_experiment(treated: evidence, control: evidence, no_confound: assume "Could anything other than the treatment explain the difference?") -> claim:
+    treated, control ->[no_confound] return
+
+def comparison(data: evidence, comparable: assume "Were the compared conditions alike in everything but the factor of interest?") -> claim:
+    data ->[comparable] return
+
+# Values, for conditions:  E1 -> C1 when significant(stats, "Recall")
+def significant(data, key: text, alpha: number = 0.05):
+    return data["p", key] < alpha
+
+# A program that reports "p". That a result is not significant does not show the opposite, so nothing follows then.
+def significance_test(data: program, key: text, fair: assume "Could anything other than the factor of interest explain the difference?", alpha: number = 0.05) -> claim:
+    if significant(data, key, alpha):
+        data ->[fair] return
+    else:
+        pass
+
+# A program that reports the limits of a confidence interval as "low" and "high". `least` is the smallest effect that would matter.
+def interval_test(data: program, key: text, fair: assume "Could anything other than the factor of interest explain the difference?", least: number = 0) -> claim:
+    if data["low", key] > least:
+        data ->[fair] return
+    elif data["high", key] < least:
+        data ->[fair] not return
+    else:
+        pass
+
+def generalization(sample: evidence, representative: assume "Does the sample represent everything the claim is about?") -> claim:
+    sample ->[representative] return
+
+def measurement(data: evidence, valid: assume "Does the measure capture what it is meant to capture?") -> claim:
+    data ->[valid] return
+
+def analogy(known_case: any, similar: assume "Are the two cases alike in the respects that matter?") -> claim:
+    known_case ~>[similar] return
+
+def best_explanation(observation: evidence, no_rival: assume "Is there no hypothesis that explains the observation better?") -> claim:
+    observation ~>[no_rival] return
+
+def 対照実験(処置群: evidence, 対照群: evidence, 交絡なし: assume "結果の差は、処置以外の要因では説明できないか？") -> claim:
+    処置群, 対照群 ->[交絡なし] return
+
+def 一般化(事例: evidence, 代表性: assume "調べた事例は、主張の対象全体を代表しているか？") -> claim:
+    事例 ->[代表性] return
+
+def 測定(データ: evidence, 妥当性: assume "その測定値は、本当に測りたいものを反映しているか？") -> claim:
+    データ ->[妥当性] return
+
+def 類推(既知の例: any, 類似性: assume "二つの対象は、結論に関わる点で似ているか？") -> claim:
+    既知の例 ~>[類似性] return
+
+def 最良の説明(観察: evidence, 代替なし: assume "同じ観察をより良く説明する仮説はないか？") -> claim:
+    観察 ~>[代替なし] return

@@ -1,0 +1,19 @@
+ccthm.sty: assumption claim hypothesis question
+ejpecp.cls: assumption claim hypothesis question
+elegantbook.cls: assumption conclusion
+klumath.sty: claim
+kluwer.cls: claim
+njurepo.cls: assumption
+qcm.sty: question
+technionThesis.cls: assumption question
+thuthesis.cls: assumption
+uassign.sty: question
+webquiz.cls: question
+xepersian-multiplechoice.sty: question
+llncs.cls: claim question
+svjour3.cls: claim question
+svmult.cls: claim question
+svmono.cls: claim question
+lipics-v2019.cls: claim
+lipics-v2021.cls: claim
+oasics-v2021.cls: claim

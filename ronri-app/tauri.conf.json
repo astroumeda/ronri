@@ -1,0 +1,19 @@
+{
+  "productName": "Ronri",
+  "identifier": "local.ronri.desktop",
+  "build": {"frontendDist": "page"},
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [],
+    "security": {
+      "csp": "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src ipc: http://ipc.localhost; img-src 'self' data:; base-uri 'none'; form-action 'none'",
+      "dangerousDisableAssetCspModification": ["style-src"]
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["app", "nsis"],
+    "icon": ["icons/icon.png", "icons/icon.icns", "icons/icon.ico"],
+    "macOS": {"minimumSystemVersion": "13.0", "signingIdentity": "-"}
+  }
+}

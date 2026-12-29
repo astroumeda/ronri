@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Ronri Tutorial</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#1d1d1f);--soft:light-dark(#f5f5f7,#2a2a2d);--ink:light-dark(#1d1d1f,#f5f5f7);--sub:light-dark(#6e6e73,#a1a1a6);--line:light-dark(#d2d2d7,#424245);--link:light-dark(#0066cc,#2997ff);--mark:#d9215c}
+*{box-sizing:border-box;min-width:0}html{scroll-padding-top:32px}@media(prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.65 system-ui,-apple-system,sans-serif;-webkit-font-smoothing:antialiased}
+.page{display:grid;grid-template-columns:232px minmax(0,800px);gap:64px;max-width:1160px;margin:auto;padding:0 32px}
+nav{position:sticky;top:0;align-self:start;max-height:100vh;overflow:auto;padding:72px 0 32px;font-size:14px;line-height:1.5}nav b{display:block;margin:0 0 8px 12px;font-weight:600}nav a{display:block;break-inside:avoid;padding:5px 12px;border-radius:8px;color:var(--ink);text-decoration:none}nav a:hover{background:var(--soft)}nav a[aria-current]{background:var(--soft);font-weight:600}
+main{padding:72px 0 80px}h1{font-size:44px;line-height:1.2;letter-spacing:-.01em;margin:0 0 16px;font-weight:700}.lead{font-size:21px;line-height:1.65;color:var(--sub);margin-bottom:20px}
+h2{font-size:30px;line-height:1.35;margin:88px 0 14px;font-weight:700}h2 span{display:block;font-size:17px;font-weight:600;color:var(--sub)}h3{font-size:20px;line-height:1.5;margin:40px 0 8px;font-weight:600}
+p{margin:0 0 16px}ol,ul{margin:0 0 20px;padding-left:1.5em}li{margin-bottom:8px}.marks{list-style:none;padding:0}li::marker{color:var(--sub);font-weight:600}a{color:var(--link)}b,strong{font-weight:600}
+code{font:.88em ui-monospace,"SF Mono",Menlo,Consolas,monospace;background:var(--soft);border-radius:5px;padding:2px 6px;overflow-wrap:anywhere}
+pre{background:var(--soft);border-radius:14px;padding:18px 20px;overflow-x:auto;margin:0;font:13px/1.7 ui-monospace,"SF Mono",Menlo,Consolas,monospace}pre code{background:none;padding:0;font:inherit;overflow-wrap:normal}
+.block{position:relative;margin:0 0 20px}.block button{position:absolute;right:10px;top:10px;font:500 12px system-ui;border:0;background:light-dark(#e3e3e8,#48484b);color:var(--ink);border-radius:14px;min-height:28px;padding:4px 14px}.block button:hover{background:light-dark(#d8d8de,#545458)}:focus-visible{outline:3px solid light-dark(#0071e380,#2997ff99);outline-offset:1px}
+figure{margin:24px 0 28px}figure img{display:block;width:100%;height:auto;box-shadow:0 0 0 1px light-dark(#0000001a,#ffffff26);border-radius:12px}.window img{border-radius:2%/3.2%;box-shadow:0 0 0 1px light-dark(#0000001a,#ffffff26),0 18px 50px light-dark(#0000002b,#00000080)}.part img{max-width:512px}
+figcaption{color:var(--sub);font-size:14px;line-height:1.6;margin-top:12px}
+.n{display:inline-block;width:1.6em;height:1.6em;line-height:1.6em;border-radius:50%;background:var(--mark);color:#fff;font-weight:700;font-size:.74em;text-align:center;vertical-align:.14em;margin:0 .15em}
+.note{background:var(--soft);border-radius:14px;padding:16px 20px;margin:0 0 20px}.note p:last-child{margin:0}.note b:first-child{display:block}
+.scroll{overflow-x:auto;margin-bottom:20px}table{border-collapse:collapse;width:100%;font-size:15px;line-height:1.65}td,th{border-bottom:1px solid var(--line);padding:10px 16px 10px 0;text-align:left;vertical-align:top}th{color:var(--sub);font-weight:600;font-size:13px}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:start}summary{color:var(--link);margin-bottom:14px}kbd{font:inherit;font-weight:600;white-space:nowrap}
+footer{color:var(--sub);font-size:13px;border-top:1px solid var(--line);margin-top:72px;padding-top:18px}
+@media(max-width:940px){.page{display:block;padding:0 20px;max-width:840px}nav{position:static;max-height:none;padding:40px 0 0}nav div{columns:2;column-gap:8px}main{padding-top:36px}h1{font-size:34px}.lead{font-size:18px}h2{font-size:26px;margin-top:64px}}
+@media(max-width:600px){.pair{grid-template-columns:1fr}}
+@media print{nav,.block button{display:none}.page{display:block}h2,h3{break-after:avoid}figure{break-inside:avoid}}
+</style>
+</head>
+<body>
+<div class="page">
+<nav aria-label="Contents"><b>Contents</b><div><a href="#tour">1. Find your way around</a><a href="#look">2. Try an example</a><a href="#start">3. Start your own paper</a><a href="#code">4. Connect a program</a><a href="#table">5. Check a table against the results</a><a href="#claim">6. Give a claim a test</a><a href="#rebuttal">7. Deal with an objection</a><a href="#judge">8. Record a person’s judgement</a><a href="#hide">9. Hide the details</a><a href="#change">10. When the data change</a><a href="#program">11. Use formulas, functions, classes and units</a><a href="#finish">12. Finish the paper</a><a href="#text">13. Check statistics and equations</a><a href="#existing">14. Mark up a paper you already have</a><a href="#together">15. Work in several files and with others</a><a href="#list">16. Quick reference</a></div></nav>
+<main>
+<h1>Ronri Tutorial</h1>
+<p class="lead">You will write one short paper from start to finish. It reports an imaginary experiment on whether coffee speeds up mental arithmetic, with numbers made up for practice.</p>
+<p>Ronri treats a paper like a program. You name its claims, assumptions, figures and tables, and write down what follows from what. Ronri then points out claims that nothing supports and numbers that do not match. The only source is one ordinary LaTeX file.</p>
+
+<h2 id="tour"><span>1</span>Find your way around</h2>
+<p>The app opens with a list of your papers. First click <span class="n">1</span> <b>Add Examples</b> to add the example papers. The <b>+</b> button at <span class="n">2</span> starts a new paper.</p>
+<figure class="window"><img src="01-home.jpg" alt="The list of papers" width="1600" height="600" loading="lazy"><figcaption>If you already have all the examples, Add Examples does not appear.</figcaption></figure>
+<p>Open <b>sleep</b> from the list. The window has these parts:</p>
+<figure class="window"><img src="02-window.jpg" alt="The six parts of the window with a paper open" width="1600" height="1000" loading="lazy"></figure>
+<div class="scroll"><table>
+<tr><th>Part</th><th>What it does</th></tr>
+<tr><td><span class="n">1</span> Sidebar</td><td>Lists the claims, figures and so on, section by section. Click one to go to its place in the source</td></tr>
+<tr><td><span class="n">2</span> Source</td><td>The LaTeX of the paper. Everything else is made from what you write here</td></tr>
+<tr><td><span class="n">3</span> Right pane</td><td>Shows the map, the PDF, the list of problems and more</td></tr>
+<tr><td><span class="n">4</span> View switcher</td><td>Chooses what the right pane shows (<kbd>⌘1</kbd> to <kbd>⌘6</kbd>). A number means that many items need a look</td></tr>
+<tr><td><span class="n">5</span> Insert</td><td>Adds a claim, evidence, a figure and so on</td></tr>
+<tr><td><span class="n">6</span> Run</td><td>Runs the programs, checks the argument and makes the PDF (<kbd>⌘R</kbd>)</td></tr>
+</table></div>
+<p>The current state of the paper is shown under its title. Every command is also in the menu bar.</p>
+
+<h2 id="look"><span>2</span>Try an example</h2>
+<h3>Run it</h3>
+<p>Click <b>Run</b> (<kbd>⌘R</kbd>). This paper uses analysis programs, so the first time you are asked for permission. Check the commands that will be run, then click <span class="n">1</span> <b>Allow and Run</b>.</p>
+<figure class="part"><img src="03-permission.jpg" alt="The dialog that asks whether the programs may run" width="1024" height="594" loading="lazy"></figure>
+<p>The programs run, their results are compared with the paper, and if nothing is wrong you get a PDF. Click anywhere in the PDF to go to the matching line of the source.</p>
+<figure class="window"><img src="04-pdf.jpg" alt="The finished PDF beside the source" width="1600" height="1000" loading="lazy"></figure>
+<h3>Read the map of the argument</h3>
+<p>Choose <b>Map</b>. Each box is a claim, a piece of evidence or the like, and each arrow says that one thing follows from another. The argument runs from the grounds at the top to the conclusion at the bottom.</p>
+<figure class="part"><img src="05-map.jpg" alt="The map of the argument of the sleep paper" width="1023" height="1494" loading="lazy"><figcaption>The buttons at the lower right zoom in, zoom out and fit the map to the window. The ? button explains the boxes and arrows.</figcaption></figure>
+<p>Click the box of the conclusion <code>K1</code> to see its details below the map. Under <b>Truth</b>, <span class="n">1</span> says what the conclusion rests on. Here that is a computation, a citation, a person’s judgement and the assumption A2.</p>
+<figure class="part"><img src="06-truth.jpg" alt="What K1 rests on" width="1007" height="453" loading="lazy"></figure>
+<h3>Break it on purpose</h3>
+<p>Near line 80 of the source, change <code>{17.8}</code> to <code>{17.9}</code>. <span class="n">1</span> The line turns red at once. Choose <b>Problems</b> to see why. Click <span class="n">2</span> <b>Write 17.8</b> to repair it.</p>
+<figure class="window"><img src="07-problem.jpg" alt="An error: a number in the text does not match the table" width="1600" height="1000" loading="lazy"></figure>
+<p>The example <b>sleep-broken</b> is a collection of common mistakes. Once you feel at home, try to repair it with the help of Problems.</p>
+
+<h2 id="start"><span>3</span>Start your own paper</h2>
+<p>Go back to the list with <b>‹</b> at the upper left and click <b>+</b> at the upper right (<kbd>⌘N</kbd>). Enter the title “Coffee and the Speed of Mental Arithmetic” and click <b>Create</b>.</p>
+<figure class="part"><img src="08-title.jpg" alt="The dialog that asks for the title of a new paper" width="1024" height="451" loading="lazy"></figure>
+<p>You get a paper with its skeleton in place.</p>
+<figure class="window"><img src="09-new.jpg" alt="A new paper with its skeleton" width="1600" height="1000" loading="lazy"></figure>
+<p>Each named part stands between <code>\begin{kind}{name}</code> and <code>\end{kind}</code>. These marks do not show in the PDF. What is between them is typeset as ordinary text.</p>
+<p>Replace the placeholder sentences as follows:</p>
+<div class="scroll"><table id="texts">
+<tr><th>Where</th><th>Placeholder</th><th>Your text</th></tr>
+<tr><td><code>K1</code> in the abstract</td><td>State your answer to the question in one sentence.</td><td>People who drank coffee did mental arithmetic faster.</td></tr>
+<tr><td>Question <code>Q1</code></td><td>What does this paper find out?</td><td>Does coffee speed up mental arithmetic?</td></tr>
+<tr><td>Assumption <code>A1</code></td><td>Something the argument takes for granted.</td><td>The two groups were equally good at arithmetic to begin with.</td></tr>
+<tr><td>Conclusion <code>K1</code></td><td>The answer to the question.</td><td>Coffee appears to speed up mental arithmetic.</td></tr>
+</table></div>
+<p>The <code>logic</code> block at the end holds the argument. It is not printed in the PDF.</p>
+<div class="block"><pre><code>\begin{logic}
+  E1 -&gt;[A1] C1     % from E1, assuming A1, it follows that C1
+  C1 -&gt; K1         % from C1 it follows that K1
+\end{logic}</code></pre></div>
+<p>Your work is saved automatically. If something goes wrong, undo it with <kbd>⌘Z</kbd>.</p>
+
+<h2 id="code"><span>4</span>Connect a program</h2>
+<p>The numbers of a paper come straight from a program, so you never copy them by hand.</p>
+<ol>
+<li>Choose <b>Programs</b>. Click <span class="n">1</span> <b>Add a Program…</b> to open the menu.</li>
+<li>Enter <code>coffee.py</code> at <span class="n">2</span> and click <span class="n">3</span> <b>Create</b>. The new file opens in your text editor.</li>
+<li>Replace its contents with the following and save it.</li>
+</ol>
+<figure class="part"><img src="10-add.jpg" alt="The menu that adds a new program" width="1023" height="830" loading="lazy"></figure>
+<div class="block"><pre><code id="program">import json
+from statistics import mean
+
+# seconds needed for 20 sums (made up for practice)
+water = [62, 58, 65, 60, 63, 59, 61, 64]
+coffee = [55, 52, 58, 54, 57, 53, 56, 51]
+
+print(json.dumps({
+    "Water": {"Time": mean(water)},
+    "Coffee": {"Time": mean(coffee)},
+    "difference": mean(water) - mean(coffee),
+}))</code></pre></div>
+<p>Once a program <code>print</code>s its results as JSON, the paper can use them. Lines such as <code>p = 0.01</code> work too.</p>
+<p>Click <b>Run</b>, allow the program, and go back to <b>Programs</b>. <span class="n">1</span> The results are listed there. <b>Insert</b> puts a number into the source at the cursor.</p>
+<figure class="part"><img src="11-results.jpg" alt="The results of the program" width="991" height="479" loading="lazy"></figure>
+<div class="note"><p>For now there is a warning that <code>coffee</code> leads to no conclusion. It goes away in the next chapter, when you connect the program to the argument.</p></div>
+
+<h2 id="table"><span>5</span>Check a table against the results</h2>
+<p>Now put a real table in place of the placeholder evidence <code>E1</code>. Delete everything from <code>\begin{evidence}</code> to <code>\end{evidence}</code> and insert this table:</p>
+<div class="block"><pre><code id="table-new">\begin{table}[ht]
+  \centering
+  \begin{tabular}{lr}
+    \toprule
+    Drink &amp; Time (s) \\
+    \midrule
+    Water &amp; 61.5 \\
+    Coffee &amp; 53.5 \\
+    \bottomrule
+  \end{tabular}
+  \caption{Mean time needed for 20 sums}
+  \label{tab:time}
+\end{table}</code></pre></div>
+<p>Then replace the line <code>E1 -&gt;[A1] C1</code> in the <code>logic</code> block with these two:</p>
+<div class="block"><pre><code id="table-logic">  assert tab:time == coffee
+  tab:time -&gt;[A1] C1</code></pre></div>
+<p>The first line checks that every number in the table equals the program’s result. The table above contains one deliberate mistake: <b>Problems</b> reports at <span class="n">1</span> that the time for coffee is wrong. At <span class="n">2</span>, change <code>53.5</code> to <code>54.5</code>.</p>
+<figure class="window"><img src="12-table.jpg" alt="An error: the table does not match the program" width="1600" height="1000" loading="lazy"></figure>
+
+<h2 id="claim"><span>6</span>Give a claim a test</h2>
+<p>Replace the first two lines of the claim <code>C1</code> with these:</p>
+<div class="block"><pre><code id="claim-new">\begin{claim}[test={coffee["difference"] &gt; 5}]{C1}
+The coffee group was \val{coffee["difference"]}{7}~seconds faster on average (Table~\ref{tab:time}).</code></pre></div>
+<ul>
+<li><code>test={…}</code> is the condition under which the claim is true. The program’s results decide whether it holds.</li>
+<li><code>\val{expression}{7}</code> compares the printed number 7 with the value of the expression.</li>
+</ul>
+<p>On the map, <span class="n">1</span> C1 is now marked “✓ computed”.</p>
+<figure class="window"><img src="13-claim.jpg" alt="The map with C1 marked as computed" width="1600" height="1000" loading="lazy"></figure>
+
+<h2 id="rebuttal"><span>7</span>Deal with an objection</h2>
+<p>Click C1 on the map, then <span class="n">1</span> <b>Add a Rebuttal</b>.</p>
+<figure class="part"><img src="14-rebuttal.jpg" alt="The button that adds a rebuttal" width="1023" height="500" loading="lazy"></figure>
+<p>This adds a rebuttal <code>R1</code>. Give it this text:</p>
+<div class="block"><pre><code id="rebuttal-text">Coffee may only have made people more alert, not better at arithmetic.</code></pre></div>
+<p>A rebuttal without an answer is an error, and the conclusion becomes undecided. There are two ways to deal with it:</p>
+<ul>
+<li><strong>Answer it:</strong> select R1, click <b>Add an Answer</b>, and write a claim that refutes the rebuttal.</li>
+<li><strong>Accept it as a limitation:</strong> in <b>Problems</b>, click <span class="n">1</span> <b>Accept as a Limitation</b>.</li>
+</ul>
+<p>Accept this one as a limitation. Ronri now reports that K1 does not mention what it depends on, so click <span class="n">2</span> <b>Admit A1, R1 in K1</b>. The conclusion then openly states that it depends on the assumption A1 and the limitation R1.</p>
+<div class="pair"><figure class="part"><img src="15-open.jpg" alt="An error: a rebuttal without an answer" width="991" height="332" loading="lazy"></figure><figure class="part"><img src="16-admit.jpg" alt="An error: a hidden assumption" width="991" height="302" loading="lazy"></figure></div>
+
+<h2 id="judge"><span>8</span>Record a person’s judgement</h2>
+<p>Neither a computation nor a citation can confirm the assumption A1. In such a case a person decides, and signs for it. Click A1 on the map and fill in <b>Truth</b> in this order:</p>
+<ol class="marks">
+<li><span class="n">1</span> Enter a name at <b>By</b>.</li>
+<li><span class="n">2</span> Set <b>Judged</b> to <b>True</b>.</li>
+<li><span class="n">3</span> Give the reason at <b>Because</b>.</li>
+</ol>
+<figure class="part"><img src="17-judge.jpg" alt="The fields that record a judgement" width="1007" height="532" loading="lazy"></figure>
+<div class="note"><p>A judgement applies to the wording at that time. If you change the text of A1 later, the judgement lapses and a warning asks you to look at it again.</p></div>
+<h3>Connect boxes with a line</h3>
+<p>You can also write the argument on the map. Drag from the dot below a box to another box, and a menu asks how the two are related. Your choice adds a line to the <code>logic</code> block. You do not need it here, so close the menu with Esc.</p>
+<figure class="part"><img src="18-connect.jpg" alt="The menu that asks how two boxes are related" width="1023" height="1494" loading="lazy"></figure>
+
+<h2 id="hide"><span>9</span>Hide the details</h2>
+<p>A paper also has to decide how much to explain. You can leave details out of the printed paper and still keep them in the source.</p>
+<p>Add an empty line after <code>\end{assumption}</code> of A1, and then these two lines:</p>
+<div class="block"><pre><code id="detail">The task was to add 20 pairs of two-digit numbers.
+Both groups rested for five minutes beforehand.</code></pre></div>
+<p>Select the two lines and press <kbd>⇧⌘H</kbd> (Paper → Hide in Paper, or Show Again in the menu bar). <span class="n">1</span> They are enclosed in <code>hidden</code> and shaded with stripes. To undo this, select the whole block and press <kbd>⇧⌘H</kbd> again.</p>
+<figure class="part"><img src="19-hide.jpg" alt="The source with the hidden part striped" width="1023" height="660" loading="lazy"></figure>
+<p><b>Run</b> now makes a paper without the hidden part. Tick <span class="n">1</span> <b>Show hidden parts</b> above the PDF to typeset everything. One file gives you both the version to submit and a detailed supplement.</p>
+<div class="pair"><figure class="part"><img src="22-short.jpg" alt="The PDF without the hidden part" width="1023" height="1496" loading="lazy"><figcaption>The usual paper. Section 2 has only the assumption</figcaption></figure><figure class="part"><img src="23-full.jpg" alt="The PDF with the hidden part" width="1023" height="1496" loading="lazy"><figcaption>Everything. Section 2 describes the task as well</figcaption></figure></div>
+<h3>Hide a claim or a figure</h3>
+<p>To hide something that has a name, select it on the map and set <span class="n">1</span> <b>In paper</b> to <b>Hidden</b>. It is still checked as part of the argument. If you write something like “The proof is in the supplement.” at <span class="n">2</span> <b>Say instead</b>, that sentence is printed in its place.</p>
+<p>Try hiding the assumption A1. Problems warns you that K1 depends on A1, which the reader never sees. Ronri does this whenever hiding something would mislead the reader. Bring it back with <span class="n">3</span> <b>Show A1</b>.</p>
+<div class="pair"><figure class="part"><img src="20-printed.jpg" alt="Hiding the assumption A1" width="1007" height="425" loading="lazy"></figure><figure class="part"><img src="21-misled.jpg" alt="A warning: the conclusion depends on a hidden assumption" width="991" height="302" loading="lazy"></figure></div>
+
+<h2 id="change"><span>10</span>When the data change</h2>
+<p>Suppose you measure again and the results differ. In <code>coffee.py</code>, replace the line <code>coffee = …</code> with this one, save the file, and click <b>Run</b>.</p>
+<div class="block"><pre><code id="new-data">coffee = [60, 57, 63, 59, 62, 58, 61, 56]</code></pre></div>
+<figure class="window"><img src="24-changed.jpg" alt="Three errors after the data changed" width="1600" height="1000" loading="lazy"></figure>
+<p>The difference has shrunk to 2 seconds. That causes three errors:</p>
+<ul>
+<li>The claim C1, that the difference is more than 5 seconds, is now false</li>
+<li>The “7 seconds” in the text is out of date</li>
+<li>The “54.5” in the table is out of date</li>
+</ul>
+<p>The conclusion K1 has lost its support and is undecided. You now know every place that needs attention. When you have seen enough, put the old line back and click <b>Run</b> again.</p>
+
+<h2 id="program"><span>11</span>Use formulas, functions, classes and units</h2>
+<p>From here on it gets more advanced. Open the example <b>fall</b>, an experiment with falling coffee filters. If it is not in your list, click <b>Add Examples</b> on the first screen. The paper decides between two hypotheses: that drag is proportional to speed (H1), or to the square of speed (H2).</p>
+<figure class="window"><img src="25-fall.jpg" alt="The map: hypothesis H1 is excluded and H2 is left" width="1600" height="1000" loading="lazy"></figure>
+<h3>Hypotheses and formulas</h3>
+<p>Something you are not yet claiming to be true is a <code>hypothesis</code>. Formulas say how hypotheses are related.</p>
+<div class="block"><pre><code id="fall-logic">  A1 =&gt; one_of(H1, H2)
+  H1, G1 =&gt;[A2] P1
+  H2, G1 =&gt;[A2] P2</code></pre></div>
+<ul>
+<li>The first line says that exactly one of H1 and H2 is true. The assumption A1 answers for there being no other possibility.</li>
+<li>The second line is a prediction: if H1 is true, P1 must happen.</li>
+</ul>
+<p>When the experiment rules out P1, it rules out H1 too, and H2 is what remains. Ronri works out both steps by itself. The assumptions they use are carried along to the conclusion.</p>
+<h3>Functions</h3>
+<p>Put an argument or a calculation that you use more than once into a <code>def</code>. What follows can depend on the result.</p>
+<div class="block"><pre><code id="fall-def">  def tested(data: program, key: text, fair: assumption "Were the two groups alike?") -&gt; claim:
+    assert data["n"] &gt;= 20, "Are there enough participants?"
+    if data["p", key] &lt; 0.05:
+      data -&gt;[fair] return
+    elif data["p", key] &lt; 0.1:
+      data ~&gt;[fair] return
+    else:
+      pass</code></pre></div>
+<p>Use it like this: <code>C1 = tested(stats, "recall", fair=A1)</code>. With a p-value below 0.05 the data support the claim, below 0.1 it is a conjecture, and otherwise nothing follows. If the <code>assert</code> fails, the argument cannot be used at all.</p>
+<h3>Classes</h3>
+<p>A <code>class</code> keeps data, assumptions and the standards they must meet in one place. The example uses the same class, <code>Falls</code>, for two experiments, one with flat filters and one with cones. <code>class Name(Parent):</code> makes a class that inherits from another.</p>
+<p><strong>Note:</strong> That a statement has no support is not evidence that it is false. Nor is a result that is “not significant”. To deny something, you need grounds for denying it.</p>
+<h3>Units</h3>
+<p>Once values have units, a mistake such as adding seconds to metres is an error. The example checks that even the fastest filter gets close enough to its final speed within a fall of 3 m.</p>
+<div class="block"><pre><code id="fall-unit">  unit cones["fastest"]: m/s
+  assert sqrt(1 - exp(-2 * 9.8[m/s^2] * 3[m] / cones["fastest"]**2)) &gt; 0.99</code></pre></div>
+<ul>
+<li>The first line says that the program reports <code>fastest</code> in metres per second.</li>
+<li>In the second line, <code>3[m]</code> means 3 metres. Change it to <code>3[s]</code> and you get a <code>unit</code> error, because the units inside <code>exp</code> have to cancel out.</li>
+</ul>
+<p>Tables give their units in their headings, such as <code>Time (ms)</code>. Units of the same kind, such as seconds and milliseconds, are converted automatically. This also applies to numbers in the text: if a program reports 240 seconds, you can write “4.0 min”.</p>
+<p>Values whose unit is unknown are not checked. For the symbols in equations, see <a href="#text">section 13</a>.</p>
+
+<h2 id="finish"><span>12</span>Finish the paper</h2>
+<ul>
+<li><strong>Save the PDF:</strong> <b>Save PDF</b> above the PDF puts it in the folder of the paper. The version with everything has <code>-full</code> at the end of its name.</li>
+<li><strong>Keep versions:</strong> <b>Versions</b> stores the current state under a name, so that you can compare it with a later one. If a conclusion has become weaker since then, or rests on more assumptions, <b>Weaker than before</b> gives the reason and the line. Proposals from Claude are compared in the same way.</li>
+<li><strong>Ask Claude:</strong> in <b>Claude</b>, write what you would like changed. You accept or reject each change in the proposal separately.</li>
+<li><strong>Typeset it elsewhere:</strong> send the <code>.tex</code> file together with the <code>ronri.sty</code> beside it and the figure files. Any ordinary LaTeX installation produces the same paper.</li>
+</ul>
+<details><summary>Show the finished source</summary>
+<div class="block"><pre><code id="final">\documentclass[11pt]{article}
+\usepackage{amsmath,amssymb,graphicx,booktabs}
+\usepackage{ronri}
+
+\title{Coffee and the Speed of Mental Arithmetic}
+\author{}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\states{K1}{People who drank coffee did mental arithmetic faster.}
+\end{abstract}
+
+\section{Introduction}
+
+\begin{question}{Q1}
+Does coffee speed up mental arithmetic?
+\end{question}
+
+\section{Methods}
+
+\begin{assumption}{A1}
+The two groups were equally good at arithmetic to begin with.
+\end{assumption}
+
+\begin{hidden}
+The task was to add 20 pairs of two-digit numbers.
+Both groups rested for five minutes beforehand.
+\end{hidden}
+
+\section{Results}
+
+\begin{table}[ht]
+  \centering
+  \begin{tabular}{lr}
+    \toprule
+    Drink &amp; Time (s) \\
+    \midrule
+    Water &amp; 61.5 \\
+    Coffee &amp; 54.5 \\
+    \bottomrule
+  \end{tabular}
+  \caption{Mean time needed for 20 sums}
+  \label{tab:time}
+\end{table}
+
+\begin{claim}[test={coffee["difference"] &gt; 5}]{C1}
+The coffee group was \val{coffee["difference"]}{7}~seconds faster on average (Table~\ref{tab:time}).
+\end{claim}
+
+\begin{rebuttal}[concede]{R1}
+Coffee may only have made people more alert, not better at arithmetic.
+\end{rebuttal}
+
+\section{Conclusion}
+
+\begin{conclusion}[answers=Q1, under={A1, R1}]{K1}
+Coffee appears to speed up mental arithmetic.
+\end{conclusion}
+
+\begin{logic}
+  code coffee = run("coffee.py")
+  assert tab:time == coffee
+  tab:time -&gt;[A1] C1
+  C1 -&gt; K1
+  R1 -x C1
+\end{logic}
+
+\end{document}</code></pre></div>
+</details>
+
+<h2 id="text"><span>13</span>Check statistics and equations</h2>
+<h3>Statistics</h3>
+<p>If a sentence gives a test together with its p value, Ronri computes the p value again. The example <b>plain</b> contains a mistake. Open it, and then open <b>Problems</b>.</p>
+<div class="block"><pre><code id="stat">Reaction times did not differ, $t(38) = 1.32$, $p = .32$.</code></pre></div>
+<p>The warning says that the p value should be .195. Click <b>Write .195</b> to correct it. This works for t, F, chi-square, r and z. Percentages such as “18 of 24 (75%)” and confidence intervals are checked too.</p>
+<h3>Equations</h3>
+<p>Open <b>pendulum</b>. Its logic gives units to the symbols in the equations.</p>
+<div class="block"><pre><code id="symbols">  unit $\ell$: m         # both sides of every formula have to agree
+  unit $g$: m/s^2
+  unit $T$: s</code></pre></div>
+<p>Find <code>T &amp;= 2\pi\sqrt{\frac{\ell}{g}}</code> and swap <code>\ell</code> and <code>g</code>. You get a <code>unit</code> warning, because the right side is now in 1/s. Undo the change with <kbd>⌘Z</kbd>.</p>
+<p>Ronri also warns you about a symbol that the text never explains. Symbols without a unit are not checked for units, and an equation that Ronri cannot read is reported as not checked.</p>
+
+<h2 id="existing"><span>14</span>Mark up a paper you already have</h2>
+<p>Any LaTeX paper can be opened. If it is not in your papers folder, click <b>Choose Folder…</b> on the first page and choose the folder it is in. The example <b>plain</b> is such a paper.</p>
+<ol>
+<li>Open <b>plain</b>. In the map, click <b>Mark Up This Paper…</b>.</li>
+<li>Ronri lists sentences whose wording suggests a claim, an assumption and so on. For a better list, ask Claude <span class="n">1</span>. If the Claude app is not connected, use <b>Copy the Request</b>, paste it into any assistant, and bring the answer back with <b>Paste a Reply</b>.</li>
+<li>Select the sentences that are right <span class="n">2</span>. If the kind is wrong, change it in the menu.</li>
+<li>Further down are the steps between the sentences. Click <b>Mark Selected</b> <span class="n">3</span>.</li>
+</ol>
+<figure class="window"><img src="26-markup.jpg" alt="The list of sentences that can be marked" width="1600" height="1000" loading="lazy"><figcaption>This list came from a reply that was pasted in.</figcaption></figure>
+<p>The words of the paper do not change. The state before is kept in <b>Versions</b>. The map now shows the argument, and <b>Problems</b> shows what is still missing, for example a conclusion that does not admit an assumption.</p>
+<p><strong>Note:</strong> Asking an assistant sends it the whole paper. The list may be wrong, so read each sentence before you select it.</p>
+
+<h2 id="together"><span>15</span>Work in several files and with others</h2>
+<h3>Several files</h3>
+<p>If a paper reads its sections with <code>\input{sections/methods}</code>, Ronri shows them as one text. A grey line marks where each file begins. Edit as usual, and every part is saved to its own file. Leave the grey lines as they are.</p>
+<h3>Git</h3>
+<p>If the paper is in a git repository, <b>Versions</b> also lists its commits. Click <b>Compare with Now</b> to see what your co-authors changed, and whether a conclusion became weaker. If git could not merge two versions of a passage, <b>Problems</b> lets you keep one or both.</p>
+<h3>Check on GitHub</h3>
+<p>Under <b>Versions</b>, click <b>Add the Files</b>. This puts two files into the <code>.github</code> folder. After you commit and push them, GitHub checks the argument at every push and pull request, and warns you when a conclusion became weaker. Ronri itself never commits or pushes.</p>
+<p>Programs do not run on GitHub. Commit the <code>code.json</code> in the <code>.ronri</code> folder as well, so that their last results count.</p>
+
+<h2 id="list"><span>16</span>Quick reference</h2>
+<h3>Arrows</h3>
+<div class="scroll"><table>
+<tr><th>Written as</th><th>Meaning</th></tr>
+<tr><td><code>A =&gt; B</code></td><td>B follows strictly (a proof or derivation)</td></tr>
+<tr><td><code>A -&gt; B</code></td><td>The data support B</td></tr>
+<tr><td><code>A ~&gt; B</code></td><td>B is a conjecture</td></tr>
+<tr><td><code>A, C -&gt; B</code></td><td>B follows from both together</td></tr>
+<tr><td><code>A -&gt;[H] B</code></td><td>B follows if H is assumed</td></tr>
+<tr><td><code>R -x B</code></td><td>R is an objection to B. An answer to an objection is written the same way</td></tr>
+<tr><td><code>... -&gt; B</code></td><td>The support is still missing (an error until you fill it in)</td></tr>
+</table></div>
+<p>A claim is as strong as the weakest arrow on the way to it.</p>
+<h3>Formulas</h3>
+<div class="scroll"><table>
+<tr><th>Written as</th><th>Meaning</th></tr>
+<tr><td><code>A and B</code>, <code>A or B</code>, <code>not A</code></td><td>Both; at least one; A does not hold</td></tr>
+<tr><td><code>A xor B</code>, <code>A nor B</code>, <code>A nand B</code></td><td>Exactly one; neither; not both</td></tr>
+<tr><td><code>A &lt;=&gt; B</code></td><td>Equivalent: if one holds, so does the other</td></tr>
+<tr><td><code>exclusive(A, B, C)</code></td><td>At most one of them holds</td></tr>
+<tr><td><code>one_of(A, B, C)</code></td><td>Exactly one of them holds</td></tr>
+<tr><td><code>equivalent(A, B, C)</code></td><td>All of them hold, or none</td></tr>
+</table></div>
+<p>Formulas can stand on either side of an arrow. An equivalence or an exclusion can also stand on a line of its own.</p>
+<h3>Units</h3>
+<div class="scroll"><table>
+<tr><th>Written as</th><th>Meaning</th></tr>
+<tr><td><code>unit stats["speed"]: m/s</code></td><td>Gives the unit of a program’s value. Write <code>\%</code> for a percentage and <code>1</code> for a plain number</td></tr>
+<tr><td><code>5[m/s]</code></td><td>A number with its unit</td></tr>
+<tr><td><code>to(stats["time"], "min")</code></td><td>Converts a value to another unit</td></tr>
+<tr><td><code>unit $v$: m/s</code></td><td>Gives the unit of a symbol in the equations</td></tr>
+<tr><td><code>unit words</code></td><td>Introduces a new unit</td></tr>
+<tr><td><code>unit session = 45 min</code></td><td>Introduces a new unit based on another</td></tr>
+<tr><td><code>def f(v: number[m/s]):</code></td><td>Gives the unit of a parameter</td></tr>
+</table></div>
+<h3>Marks of truth</h3>
+<div class="scroll"><table>
+<tr><th>Mark</th><th>Meaning</th></tr>
+<tr><td>✓</td><td>Confirmed by a computation, a citation or a person, or derived from statements that are</td></tr>
+<tr><td>○</td><td>Taken as true, but nothing has confirmed it</td></tr>
+<tr><td>✗</td><td>False</td></tr>
+<tr><td>?</td><td>Undecided: a program has not been run yet, or the support is false or undecided</td></tr>
+</table></div>
+<h3>Ways to hide</h3>
+<div class="scroll"><table>
+<tr><th>Written as</th><th>What is hidden</th></tr>
+<tr><td><code>\begin{claim}[hide]{C2}</code></td><td>That claim</td></tr>
+<tr><td><code>\begin{claim}[hide={Proof omitted.}]{C2}</code></td><td>That claim, with the given text printed instead</td></tr>
+<tr><td><code>\begin{hidden}</code> … <code>\end{hidden}</code></td><td>Everything in between: paragraphs, equations, figures, proofs</td></tr>
+<tr><td><code>\hide{…}</code></td><td>Words within a sentence</td></tr>
+</table></div>
+<h3>Common errors</h3>
+<div class="scroll"><table>
+<tr><th>Name</th><th>What it means and what to do</th></tr>
+<tr><td><code>unsupported</code></td><td>Nothing supports a claim. Write an arrow to it in <code>logic</code></td></tr>
+<tr><td><code>circular</code></td><td>Claims are used to support each other. Add support from outside the circle</td></tr>
+<tr><td><code>hidden-assumption</code></td><td>A conclusion depends on an assumption without saying so. Add it to <code>under=</code></td></tr>
+<tr><td><code>open-rebuttal</code></td><td>An objection has no answer. Answer it or accept it as a limitation</td></tr>
+<tr><td><code>overclaim</code></td><td>The stated strength is more than the support allows. Lower it or add support</td></tr>
+<tr><td><code>value</code>, <code>condition</code></td><td>A number in the text or a table differs from the results, or a condition is not met</td></tr>
+<tr><td><code>unit</code></td><td>Units of different kinds are added or compared, or a unit is not written correctly</td></tr>
+<tr><td><code>statistics</code></td><td>A p value, a percentage or a confidence interval in the text does not fit the numbers beside it</td></tr>
+<tr><td><code>symbol</code></td><td>The text never explains a symbol of an equation</td></tr>
+<tr><td><code>conflict</code></td><td>Git left two versions of a passage. Keep one of them</td></tr>
+<tr><td><code>false</code></td><td>A test or a person’s judgement makes the claim false</td></tr>
+<tr><td><code>contradiction</code></td><td>Two statements that exclude each other can both be derived. Check the support of each</td></tr>
+<tr><td><code>hidden</code></td><td>The printed text refers to something hidden, or a conclusion depends on it</td></tr>
+</table></div>
+<h3>Keyboard shortcuts</h3>
+<div class="scroll"><table>
+<tr><td><kbd>⌘R</kbd></td><td>Run</td></tr>
+<tr><td><kbd>⌘.</kbd></td><td>Stop the running program</td></tr>
+<tr><td><kbd>⌘1</kbd> to <kbd>⌘6</kbd></td><td>Show Map, PDF, Programs, Problems, Claude or Versions</td></tr>
+<tr><td><kbd>⇧⌘H</kbd></td><td>Hide the selection in the paper, or show it again</td></tr>
+<tr><td><kbd>⌘Z</kbd>, <kbd>⇧⌘Z</kbd></td><td>Undo, redo</td></tr>
+<tr><td><kbd>⌘/</kbd></td><td>Turn the selected lines into comments, or back</td></tr>
+<tr><td><kbd>⌘N</kbd></td><td>New paper</td></tr>
+<tr><td><kbd>⇧⌘O</kbd></td><td>Back to the list of papers</td></tr>
+<tr><td><kbd>⌃⌘S</kbd></td><td>Hide or show the sidebar</td></tr>
+</table></div>
+<footer>The people and numbers are invented. The pictures were taken with Ronri 0.9.0 and 0.10.0.</footer>
+</main>
+</div>
+<script>
+for (const pre of document.querySelectorAll('.block pre code[id]')) {
+  const b = document.createElement('button'); b.textContent = 'Copy';
+  b.onclick = async () => {
+    const t = pre.textContent;
+    try { await navigator.clipboard.writeText(t); }
+    catch { const a = document.createElement('textarea'); a.value = t; a.style.cssText = 'position:fixed;opacity:0'; document.body.append(a); a.select(); document.execCommand('copy'); a.remove(); }
+    b.textContent = 'Copied'; setTimeout(() => b.textContent = 'Copy', 1600);
+  };
+  pre.closest('.block').append(b);
+}
+const links = [...document.querySelectorAll('nav a')], heads = links.map(a => document.querySelector(a.getAttribute('href')));
+const here = () => { const i = Math.max(0, heads.findLastIndex(h => h.getBoundingClientRect().top < 160)); links.forEach((a, k) => k === i ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current')); };
+addEventListener('scroll', here, {passive: true}); here();
+</script>
+</body>
+</html>

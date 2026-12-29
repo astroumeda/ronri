@@ -1,0 +1,69 @@
+# Builds Ronri for Windows, and operates it on a Windows computer of GitHub.
+name: Windows
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: windows
+  cancel-in-progress: true
+env:
+  CARGO_TERM_COLOR: never
+  RUSTUP_TOOLCHAIN: 1.94.0
+jobs:
+  app:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install 1.94.0 --profile minimal --no-self-update
+      - run: cargo build --release --locked
+        working-directory: ronri-app
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Ronri-Windows
+          path: ronri-app/target/release/Ronri.exe
+          retention-days: 14
+  test:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install 1.94.0 --profile minimal --no-self-update
+      - name: The core
+        run: cargo test --release --lib
+        working-directory: ronri-core
+      - name: The app, with the hooks for the test
+        run: cargo build --release --locked --features selftest
+        working-directory: ronri-app
+      - name: MiKTeX
+        run: |
+          choco install miktex --no-progress -y | Select-Object -Last 5
+          $bin = "C:\Program Files\MiKTeX\miktex\bin\x64"
+          if (-not (Test-Path "$bin\pdflatex.exe")) { Get-ChildItem -Recurse -Filter pdflatex.exe "C:\Program Files", "$env:LOCALAPPDATA\Programs" -ErrorAction SilentlyContinue | Select-Object FullName; exit 1 }
+          echo $bin >> $env:GITHUB_PATH
+          & "$bin\initexmf.exe" --admin --set-config-value=[MPM]AutoInstall=1
+          & "$bin\initexmf.exe" --set-config-value=[MPM]AutoInstall=1
+          & "$bin\pdflatex.exe" --version
+      - name: The packages the example needs
+        continue-on-error: true
+        run: |
+          $d = "$env:RUNNER_TEMP\warm"; mkdir $d | Out-Null
+          Copy-Item ronri\examples\* $d; Copy-Item ronri\ronri\latex\ronri.sty $d; cd $d
+          pdflatex --interaction=nonstopmode sleep.tex | Select-Object -Last 12
+          bibtex sleep
+          exit 0
+      - name: Operate the app
+        run: python ronri-app\tools\test.py "$env:RUNNER_TEMP\論 文\apptest"
+        env:
+          PYTHONUTF8: 1
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test
+          path: |
+            ${{ runner.temp }}/*/apptest/out*
+            ${{ runner.temp }}/*/apptest/log
+          retention-days: 7

@@ -1,0 +1,40 @@
+{
+ "filters": {
+  "command": "python3 fall.py filter",
+  "time": "2026-12-29 02:33:22",
+  "ok": true,
+  "error": "",
+  "log": "{\"slope\": 0.504, \"low\": 0.492, \"high\": 0.518, \"n\": 16, \"fastest\": 2.61}",
+  "key": "731f17af1660170ebe659650",
+  "program": "python3",
+  "seconds": 0.09,
+  "values": {
+   "slope": 0.504,
+   "low": 0.492,
+   "high": 0.518,
+   "n": 16,
+   "fastest": 2.61
+  },
+  "grid": null,
+  "unstable": []
+ },
+ "cones": {
+  "command": "python3 fall.py cone",
+  "time": "2026-12-29 02:33:22",
+  "ok": true,
+  "error": "",
+  "log": "{\"slope\": 0.498, \"low\": 0.479, \"high\": 0.516, \"n\": 16, \"fastest\": 3.52}",
+  "key": "aa81dc131b8c51107bdfa18c",
+  "program": "python3",
+  "seconds": 0.05,
+  "values": {
+   "slope": 0.498,
+   "low": 0.479,
+   "high": 0.516,
+   "n": 16,
+   "fastest": 3.52
+  },
+  "grid": null,
+  "unstable": []
+ }
+}

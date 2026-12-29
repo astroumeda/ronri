@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ronri"
+version = "0.10.2"
+description = "Write a LaTeX paper as a program, and check its argument"
+requires-python = ">=3.9"
+
+[project.scripts]
+ronri = "ronri.cli:main"
+
+[tool.setuptools]
+packages = ["ronri"]
+
+[tool.setuptools.package-data]
+ronri = ["std.ronri", "guide.md", "web/*", "latex/*", "tutorial/*"]

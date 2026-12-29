@@ -1,0 +1,75 @@
+\documentclass[11pt]{article}
+\usepackage{amsmath,amssymb}
+\usepackage{ronri}
+
+% Equations as premises, strict steps, and lambda to discharge an assumption.
+\title{Period and Amplitude of a Pendulum}
+\author{An Example}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\states{K1}{We prove that the period of a pendulum is independent of its amplitude when the amplitude is small.}
+\states{K2}{For large amplitudes we expect the period to grow.}
+\end{abstract}
+
+\section{Introduction}
+
+\begin{question}{Q1}
+Does the period of a simple pendulum depend on its amplitude?
+\end{question}
+
+\section{Model}
+
+A pendulum of length $\ell$ at angle $\theta$ obeys
+\begin{equation}
+  \ddot\theta = -\frac{g}{\ell}\sin\theta , \label{eq:motion}
+\end{equation}
+where $g$ is the acceleration of free fall.
+\begin{assumption}{A1}
+The amplitude is small enough that $\sin\theta = \theta$.
+\end{assumption}
+
+\section{Result}
+
+Under this assumption \eqref{eq:motion} becomes
+\begin{align}
+  \ddot\theta &= -\omega^2\theta, & \omega^2 &= \frac{g}{\ell}, \label{eq:harmonic} \\
+  T &= 2\pi\sqrt{\frac{\ell}{g}} . \label{eq:period}
+\end{align}
+\begin{claim}{C1}
+The amplitude does not appear in \eqref{eq:period}, so the period does not depend on it.
+\end{claim}
+\begin{evidence}[source=self]{E1}
+In a trial with a release angle of 60 degrees the period was longer than \eqref{eq:period} predicts (an invented observation).
+\end{evidence}
+
+\begin{logic}
+  unit $\ell$: m         # both sides of every formula have to agree
+  unit $g$: m/s^2
+  unit $T$: s
+  unit $\omega$: 1/s
+  unit $\theta$: rad
+
+  eq:motion =>[A1] eq:harmonic
+  eq:harmonic => eq:period
+  eq:period => C1
+\end{logic}
+
+\section{Conclusion}
+
+\begin{conclusion}[answers=Q1, strength=strict]{K1}
+If the amplitude is small, the period does not depend on it.
+\end{conclusion}
+\begin{conclusion}[answers=Q1, strength=conjecture]{K2}
+For large amplitudes the period probably grows with the amplitude.
+\end{conclusion}
+
+\begin{logic}
+  lambda A1: C1 => K1     # "if A1, then C1" needs no assumption
+  E1 ~> K2
+\end{logic}
+
+\end{document}

@@ -1,0 +1,23 @@
+[package]
+name = "ronri-core"
+version = "0.10.2"
+edition = "2021"
+description = "The reading and checking part of Ronri, for the Mac, Windows and the browser"
+
+[lib]
+name = "ronri_core"
+crate-type = ["rlib", "cdylib"]
+doctest = false
+
+[profile.release]
+debug = 1
+
+# for the page: small to load
+[profile.web]
+inherits = "release"
+debug = false
+strip = true
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"

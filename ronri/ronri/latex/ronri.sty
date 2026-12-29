@@ -1,0 +1,54 @@
+% ronri: arguments as code, inside an ordinary LaTeX paper.
+%
+%   \begin{claim}{C1} ... \end{claim}        prose that makes a statement
+%   \states{C1}{...}                          prose that repeats a statement made elsewhere
+%   \val{tab:means["Control","Recall"]}{17.8} a number that is checked against a table
+%   \begin{logic} E1, fig:recall -> C1 \end{logic}
+%
+% Parts of the paper can be kept in the source without being printed:
+%
+%   \begin{claim}[hide]{C2} ... \end{claim}   or  [hide={Said in its place.}]
+%   \begin{hidden} ... \end{hidden}           or  \begin{hidden}[Said in its place.]
+%   \hide{a few words}                        or  \hide[said in their place]{a few words}
+%
+% With \usepackage[full]{ronri} the hidden parts are printed, with [show] the names of the statements.
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{ronri}[2026/12/28 v0.5 arguments as code]
+\RequirePackage{verbatim}
+\newif\ifronri@show
+\newif\ifronri@full
+\newif\ifronri@out
+\DeclareOption{show}{\ronri@showtrue}
+\DeclareOption{full}{\ronri@fulltrue}
+\ProcessOptions\relax
+\newcommand\ronri@mark[1]{\ifronri@show\def\ronri@id{#1}\ifx\ronri@id\@empty\else
+  \leavevmode{\normalfont\sffamily\scriptsize[\detokenize{#1}]~}\fi\fi}
+% is there a hide among the options, and what is said instead?
+\def\ronri@key{hide}\def\ronri@no{no}\def\ronri@false{false}
+\def\ronri@split#1=#2=#3\@nil{\edef\ronri@a{\zap@space#1 \@empty}\ifx\ronri@a\ronri@key
+  \def\ronri@say{#2}\ronri@outtrue\ifx\ronri@say\ronri@no\ronri@outfalse\fi\ifx\ronri@say\ronri@false\ronri@outfalse\fi\fi}
+\newcommand\ronri@options[1]{\ronri@outfalse\let\ronri@say\@empty
+  \ifronri@full\else\@for\ronri@o:=#1\do{\expandafter\ronri@split\ronri@o==\@nil}\fi}
+% the line that ends the passage is swallowed with its line end, which is a space except in Japanese
+\def\ronri@space{\@ifundefined{ltjsetparameter}{\space}{}}
+% every statement also has a name that no class can have taken: claim is ronriclaim too
+\newcommand\ronri@env[1]{\ronri@make{ronri#1}\ronri@make{#1}}
+\newcommand\ronri@make[1]{\@ifundefined{#1}%
+  {\newenvironment{#1}[2][]{\ronri@options{##1}\ifronri@out\ifx\ronri@say\@empty\else\ronri@say\ronri@space\fi\expandafter\comment\else\ronri@mark{##2}\expandafter\ignorespaces\fi}%
+    {\ifronri@out\expandafter\endcomment\else\ifhmode\unskip\fi\fi}}%
+  {\PackageInfo{ronri}{`#1' is already defined; label it to use it in logic, or write ronri#1}}}
+\AtBeginDocument{%
+  \ronri@env{question}\ronri@env{given}\ronri@env{assumption}\ronri@env{evidence}%
+  \ronri@env{claim}\ronri@env{hypothesis}\ronri@env{rebuttal}\ronri@env{conclusion}}
+\newenvironment{logic}{\comment}{\endcomment}
+% a hidden passage is skipped unread, so that it changes no counter; [ has to follow \begin{hidden} directly
+\newenvironment{hidden}{\begingroup\ifronri@full\else\let\do\@makeother\dospecials\catcode`\^^M\active\fi\futurelet\ronri@next\ronri@peek}%
+  {\ifronri@full\else\expandafter\endcomment\fi}
+\def\ronri@peek{\ifx\ronri@next[\aftergroup\ronri@instead\else\aftergroup\ronri@skip\fi\endgroup}
+\long\def\ronri@instead[#1]{\ifronri@full\else#1\ronri@space\fi\ronri@skip}
+\def\ronri@skip{\ifronri@full\else\expandafter\comment\fi}
+\newcommand\hide{}
+\DeclareRobustCommand\hide[2][]{\ifronri@full#2\else\def\ronri@say{#1}\ifx\ronri@say\@empty\@bsphack\@esphack\else#1\fi\fi}
+\DeclareRobustCommand\states[2]{\ronri@mark{#1}#2}
+\DeclareRobustCommand\val[2]{#2}
+\endinput

@@ -1,0 +1,118 @@
+\documentclass[11pt]{article}
+\usepackage{amsmath}
+\usepackage{ronri}
+
+% Two hypotheses, one of which is excluded by a prediction that fails. It shows formulas, def, class and units.
+% The measurements are invented; the numbers are computed from them by fall.py.
+\title{Linear or Quadratic? The Drag on a Falling Coffee Filter}
+\author{An Example}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\states{Q1}{We ask how the drag on a falling coffee filter depends on its speed.}
+\states{P1}{If the drag were linear, terminal speed would grow in proportion to mass.}
+\states{P1}{It does not: the exponent is \val{flat.data["slope"]}{0.50} for flat filters and \val{cone.data["slope"]}{0.50} for cones.}
+\states{K1}{The data suggest that the drag is quadratic in speed.}
+\end{abstract}
+
+\section{Introduction}
+
+\begin{question}{Q1}
+How does the drag on a falling coffee filter depend on its speed?
+\end{question}
+Two laws are in common use.
+\begin{hypothesis}{H1}
+The drag is proportional to the speed, $F = bv$.
+\end{hypothesis}
+\begin{hypothesis}{H2}
+The drag is proportional to the square of the speed, $F = cv^2$.
+\end{hypothesis}
+\begin{assumption}{A1}
+One of these two laws holds over the whole range of speeds that we observe.
+\end{assumption}
+
+\section{Methods}
+
+Filters were stacked, which changes the mass but not the shape, and dropped in a closed room.
+They fell from 4\,m, and only the last metre was timed.
+\begin{assumption}{A2}
+The filters had reached terminal speed when they were timed.
+\end{assumption}
+\begin{assumption}{A3}
+The air in the room was still.
+\end{assumption}
+\begin{given}{G1}
+At terminal speed the drag equals the weight, $F = mg$.
+\end{given}
+Each law therefore predicts how terminal speed $v$ grows with mass $m$.
+\begin{hypothesis}[short={The exponent is 1}]{P1}
+Under linear drag $v \propto m$, an exponent of 1.
+\end{hypothesis}
+\begin{hypothesis}[short={The exponent is 1/2}]{P2}
+Under quadratic drag $v \propto \sqrt{m}$, an exponent of $1/2$.
+\end{hypothesis}
+
+\begin{logic}
+  A1 => one_of(H1, H2)
+  H1, G1 =>[A2] P1
+  H2, G1 =>[A2] P2
+\end{logic}
+
+\section{Results}
+
+\begin{logic}
+  code filters = run("fall.py", "filter", reads="fall.csv")
+  code cones = run("fall.py", "cone", reads="fall.csv")
+
+  class Falls:                          % a series of drops, and what it has to satisfy
+    data: program
+    still: assumption "Could a draught have changed the speed?"
+    assert data["n"] >= 10, "Are there enough drops?"
+
+    def agrees(value):
+      return data["low"] <= value <= data["high"]
+
+    def exponent(value: number) -> claim:
+      if agrees(value):
+        data ~>[still] return           % agreement is only a hint
+      else:
+        data ->[still] not return       % disagreement excludes it
+
+  def both(a: Falls, b: Falls, value: number) -> claim:
+    assert a.agrees(value) == b.agrees(value), "Do the two series point the same way?"
+    return = a.exponent(value)
+    return = b.exponent(value)
+
+  flat = Falls(filters, still=A3)
+  cone = Falls(cones, still=A3)
+  P1 = both(flat, cone, 1)
+  P2 = both(flat, cone, 0.5)
+\end{logic}
+
+The fitted exponent was \val{filters["slope"]}{0.50} for flat filters, with a 95\,\% interval from
+\val{filters["low"]}{0.49} to \val{filters["high"]}{0.52}, and \val{cones["slope"]}{0.50} for cones.
+The fastest stack fell at \val{cones["fastest"]}{3.5}~m/s.
+Under quadratic drag, even that one comes within 1\,\% of its terminal speed over the first 3\,m.
+
+\begin{logic}
+  unit cones["fastest"]: m/s
+  assert sqrt(1 - exp(-2 * 9.8[m/s^2] * 3[m] / cones["fastest"]**2)) > 0.99
+\end{logic}
+
+An exponent of 1 is far outside both intervals, so linear drag predicts something that did not happen.
+
+\section{Conclusion}
+
+\begin{conclusion}[answers=Q1, strength=empirical, under={A1, A2, A3}]{K1}
+The drag on a falling coffee filter is quadratic in its speed.
+\end{conclusion}
+This holds if one of the two laws is right, and if the filters fell at terminal speed through still air.
+
+\begin{logic}
+  H2 -> K1
+\end{logic}
+
+\end{document}
