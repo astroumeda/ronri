@@ -15,7 +15,7 @@
 <p class="lead">You write down in your LaTeX file what supports what. Then you run the paper like a program: Ronri runs your analysis, compares the numbers, and shows which conclusions still stand.</p>
 <p class="go"><a href="try/">Try it in your browser</a><a href="#install">Install</a></p>
 <p class="small">Nothing to install and no account. Your papers stay in your browser and are not uploaded. Click <b>Add Examples</b>, open <b>sleep-broken</b>, and choose <b>Problems</b>. To run analysis scripts, <a href="#install">install Ronri</a>.</p>
-<figure><img src="problems.jpg" width="1280" height="800" alt="The editor with a paper that is broken on purpose. On the right, a list of problems, such as a number that differs from the table, each with a button that repairs it."><figcaption>An example that is broken on purpose. Many problems can be repaired with one click.</figcaption></figure>
+<figure id="film"><video src="film.mp4" poster="film.jpg" width="1920" height="1080" controls playsinline preload="none" aria-label="The film of Ronri. White words on black: Code compiles. Math is proven. But arguments? We just trust them. Until now. Then the editor: write it in LaTeX, see the argument, press run, change one number, and Ronri catches it. It ends with: Don’t just write your paper. Run it."></video><figcaption>Ronri in one minute, with music and no speech.</figcaption></figure>
 
 <h2>What happens when you run it</h2>
 <ol>
@@ -60,6 +60,7 @@ error[condition]: the condition for C1 is false: 1.6 &gt; 5</code></pre>
 <p>Ronri is meant to fill that gap. The text can be rewritten as often as you like, by anyone. The argument stays written down, and can be tested each time. The check itself uses no AI, and gives the same answer for the same paper and results.</p>
 
 <h2>Problems it finds</h2>
+<figure class="near"><img loading="lazy" src="problems.jpg" width="1280" height="800" alt="The editor with a paper that is broken on purpose. On the right, a list of problems, such as a number that differs from the table, each with a button that repairs it."><figcaption>An example that is broken on purpose. Many problems can be repaired with one click.</figcaption></figure>
 <dl class="finds">
 <div><dt>A number that differs from its table or script</dt><dd>the text says 12.1, but tab:recall["Deprived","Recall"] is 11.2</dd></div>
 <div><dt>A conclusion stronger than its support</dt><dd>K1 is declared strict, but the argument only reaches conjecture</dd></div>
