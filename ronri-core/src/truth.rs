@@ -4,7 +4,7 @@
 //!
 //!     computed    a program or a table decides it:  test={stats["p"] < 0.05}
 //!     literature  a source the paper cites says so:  cite=key
-//!     judged      a named person decided:  judged=true, by={N. Umeda}
+//!     judged      a named person decided:  judged=true, by={H. Umeda}
 //!     derived     it follows, by the arrows of the paper, from statements that are true
 //!     assumed, given, reported    taken for granted, stated as known, observed by the author: nothing here has checked them
 //!
