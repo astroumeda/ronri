@@ -82,6 +82,18 @@ jobs:
           exit 0
         env:
           PYTHONUTF8: 1
+      - name: What LuaTeX says
+        if: always()
+        continue-on-error: true
+        run: |
+          $d = "$env:RUNNER_TEMP\lua"; mkdir $d | Out-Null; cd $d
+          Copy-Item $env:GITHUB_WORKSPACE\ronri\ronri\latex\ronri.sty .
+          "\documentclass{article}\usepackage{ronri}\begin{document}Plain words.\end{document}" | Out-File -Encoding ascii a.tex
+          lualatex --disable-write18 --interaction=nonstopmode --c-style-errors --synctex=1 a.tex 2>&1 | Select-Object -Last 15
+          "exit $LASTEXITCODE"
+          lualatex --max-print-line=10000 --interaction=nonstopmode a.tex 2>&1 | Select-Object -Last 8
+          "exit $LASTEXITCODE"
+          exit 0
       - if: always()
         uses: actions/upload-artifact@v5
         with:

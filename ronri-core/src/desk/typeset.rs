@@ -18,10 +18,10 @@ fn show(p: &str) -> String {
     let p = native(p).to_string_lossy().into_owned();
     if cfg!(windows) { p.replace('\\', "/") } else { p }
 }
-/// What the programs of MiKTeX call the same options, by its manual.
-fn options(miktex: bool) -> &'static [&'static str] {
+/// What the programs of MiKTeX call the same options, by its manual. LuaTeX does not know the last one.
+fn options(miktex: bool, name: &str) -> &'static [&'static str] {
     match miktex {
-        true => &["--disable-write18", "--interaction=nonstopmode", "--c-style-errors", "--synctex=1", "--max-print-line=10000"],
+        true => &["--disable-write18", "--interaction=nonstopmode", "--c-style-errors", "--synctex=1", "--max-print-line=10000"][..if name == "lualatex" { 4 } else { 5 }],
         false => &["-no-shell-escape", "-interaction=nonstopmode", "-file-line-error", "-synctex=1"],
     }
 }
@@ -37,7 +37,7 @@ fn diag(level: &str, code: &str, msg: String, line: usize, notes: Vec<String>) -
 /// Typeset text as if it were the content of path. Gives the PDF, if there is one, and what LaTeX complained about.
 pub fn compile(path: &str, text: &str, build: &str, full: bool) -> Done<(Option<String>, Vec<Json>)> {
     let name = engine_for(text);
-    let engine = find_tex(&name).ok_or(format!("{name} was not found. Install a TeX distribution such as {}", if cfg!(target_os = "macos") { "MacTeX" } else { "TeX Live" }))?;
+    let engine = find_tex(&name).ok_or(format!("{name} was not found. Install a TeX distribution such as {}", if cfg!(target_os = "macos") { "MacTeX" } else if cfg!(windows) { "MiKTeX or TeX Live" } else { "TeX Live" }))?;
     let (folder, pdf) = (folder(&absolute(path)), joined(build, "paper.pdf"));
     let mut disk = Folder;
     // on the first line, so that no line number changes
@@ -63,7 +63,7 @@ pub fn compile(path: &str, text: &str, build: &str, full: bool) -> Done<(Option<
     let aux = || ["aux", "toc", "out", "bbl"].iter().flat_map(|x| Folder.read(&joined(build, &format!("paper.{x}"))).unwrap_or_default()).collect::<Vec<u8>>();
     let mut diags = vec![];
     let miktex = cfg!(windows) && engine.to_string_lossy().to_lowercase().contains("miktex");
-    let args: Vec<String> = options(miktex).iter().map(|x| x.to_string()).chain([format!("{}-output-directory={}", if miktex { "-" } else { "" }, show(build)), show(&joined(build, "paper.tex"))]).collect();
+    let args: Vec<String> = options(miktex, &name).iter().map(|x| x.to_string()).chain([format!("{}-output-directory={}", if miktex { "-" } else { "" }, show(build)), show(&joined(build, "paper.tex"))]).collect();
     for turn in 0..4 {
         let before = aux();
         step(&engine, &args, &folder)?;
@@ -164,7 +164,7 @@ pub fn pages(pdf: &str, stem: &str, scale: f64, most: usize) -> Done<Vec<(f64, f
             _ => Err("the PDF could not be drawn".into()),
         };
     }
-    let gs = system::which("gs", &[]).ok_or("showing pages needs Ghostscript")?;
+    let gs = ["gs", "gswin64c", "mgs"].iter().find_map(|x| system::which(x, &[])).ok_or("showing pages needs Ghostscript")?;
     let mut c = Command::new(gs);
     c.args(["-q", "-dSAFER", "-dBATCH", "-dNOPAUSE", "-sDEVICE=png16m", &format!("-dLastPage={most}"), &format!("-r{}", 72.0 * scale), "-dTextAlphaBits=4", "-dGraphicsAlphaBits=4", &format!("-sOutputFile={stem}-%d.png"), pdf]);
     system::output(&mut c, 180.0).ok_or("the PDF could not be drawn")?;

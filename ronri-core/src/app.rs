@@ -253,7 +253,7 @@ impl<F: Store> App<F> {
         fn go(f: &dyn Disk, at: &str, depth: usize, out: &mut Vec<String>) {
             for (name, dir) in f.list(at) {
                 let full = joined(at, &name);
-                if name.starts_with('.') || dir && (name == "node_modules" || depth >= 3) {
+                if name.starts_with('.') || dir && (name == "node_modules" || depth >= 3 || f.link(&full)) {
                     continue;
                 }
                 if dir {
@@ -405,7 +405,7 @@ impl<F: Store> App<F> {
                     for x in all.iter().filter(|x| !x.1 && !x.0.starts_with('.') && code::runner(&x.0).is_some()) {
                         out.push(joined(at, &x.0));
                     }
-                    for x in all.iter().filter(|x| x.1 && depth < 3 && !x.0.starts_with('.') && !matches!(x.0.as_str(), "node_modules" | "venv" | "__pycache__")) {
+                    for x in all.iter().filter(|x| x.1 && depth < 3 && !x.0.starts_with('.') && !matches!(x.0.as_str(), "node_modules" | "venv" | "__pycache__") && !files.link(&joined(at, &x.0))) {
                         go(files, &joined(at, &x.0), depth + 1, out);
                     }
                 }

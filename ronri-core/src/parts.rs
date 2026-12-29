@@ -23,6 +23,10 @@ pub trait Disk {
     fn real(&self, path: &str) -> String;
     /// What lies in a folder, and whether each of it is a folder itself.
     fn list(&self, path: &str) -> Vec<(String, bool)>;
+    /// Is it a link to something elsewhere? A search through the folder of papers does not follow one, which could lead out of it.
+    fn link(&self, _path: &str) -> bool {
+        false
+    }
     /// May the file be run as it is?
     fn executable(&self, path: &str) -> bool;
     /// The SHA-256 of a file.

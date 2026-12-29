@@ -71,6 +71,7 @@ main{flex:1;display:flex;min-height:0}
 #map{flex:1;min-height:0;position:relative;overflow:hidden;cursor:grab;touch-action:none}#map.pan{cursor:grabbing}
 #stage{position:absolute;left:0;top:0;transform-origin:0 0}#edges{position:absolute;left:0;top:0;overflow:visible}
 .node{position:absolute;width:208px;padding:7px 17px;color:var(--ink);text-align:left;display:flex;flex-direction:column;cursor:default;isolation:isolate}
+.node.code{overflow:visible;cursor:default} /* an object that is a program, not the source, which is .code too */
 .node>svg{position:absolute;inset:0;overflow:visible;z-index:-1}.node .shape{fill:var(--raise);stroke:var(--c);stroke-width:1.5;stroke-linejoin:round}.node .inner{fill:none;stroke:var(--c);stroke-width:1.1}
 .node.s3 .shape{stroke-width:3}.node.s1 .shape{stroke-dasharray:7 5}.node.hole .shape{stroke-dasharray:2 4;fill:transparent}
 .node.bad .shape{fill:color-mix(in srgb,var(--red) 11%,var(--raise));stroke:var(--red)}.node.on .shape{fill:color-mix(in srgb,var(--accent) 13%,var(--raise))}.node.on>svg{filter:drop-shadow(0 0 1.5px var(--accent)) drop-shadow(0 0 3px var(--accent))}.node:focus-visible{outline:0}.node:focus-visible>svg{filter:drop-shadow(0 0 2px var(--accent))}

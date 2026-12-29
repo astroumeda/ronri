@@ -14,6 +14,7 @@ WIN = os.name == "nt"
 if WIN:
     sys.stdout.reconfigure(encoding="utf-8")
 open = lambda f, mode="r", **k: io.open(f, mode, **(k if "b" in mode else {"encoding": "utf-8", **k}))
+ANYWHERE = len(sys.argv) > 3  # then without a script for sh and a signal, which Windows does not have
 PY, WORK = os.path.abspath(sys.argv[1]), os.path.realpath(sys.argv[2])
 sys.path.insert(0, PY)
 CORE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -39,9 +40,9 @@ def make(at):
         "e_slow.py": "import time; time.sleep(30)",
         "f_none.py": "pass",
         "g_old.py": "print('x = 1')",
-        "h_csv.py": "open('out.csv','w').write('g,mean\\n\"a, b\",1.5\\n\\nc,\"say \"\"hi\"\"\"\\n')",
+        "h_csv.py": "open('out.csv','w',newline='').write('g,mean\\n\"a, b\",1.5\\n\\nc,\"say \"\"hi\"\"\"\\n')",
         "i_out.py": "import json; json.dump({'v': 3}, open('out.json','w')); print('v = 4')",
-        "j_kill.py": "import os, signal; os.kill(os.getpid(), signal.SIGKILL)",
+        "j_kill.py": "import os; os._exit(9)" if ANYWHERE else "import os, signal; os.kill(os.getpid(), signal.SIGKILL)",
         "k_much.py": "import json; print(json.dumps({'x': 'a' * 1100000}))",
         "l_args.py": "import sys, json; print(json.dumps({'args': sys.argv[1:], 'env': [k for k in __import__('os').environ if k.startswith('RONRI')]}))",
         "m_move.py": "import time; print('t =', time.time_ns()); print('same = 1')",
@@ -52,7 +53,7 @@ def make(at):
     put("prog/o_exec", "#!/bin/sh\necho 'r = 7'\n", 0o755)
     put("prog/old.csv", "a,b\n1,2\n"); os.utime(os.path.join(at, "prog/old.csv"), (1e9, 1e9))
     code = "\n".join(f'  code {k[0]} = run("{k}")' for k in sorted(progs) if k[0] not in "eghil")
-    code += '\n  code e = run("e_slow.py", timeout=0.6)\n  code g = run("g_old.py", out="old.csv")\n  code h = run("h_csv.py", out="out.csv")\n  code i = run("i_out.py", out="out.json")\n  code l = run("l_args.py", "--x", 3, "two words", "it\'s")\n  code o = run("o_exec")\n  code p = run("gone.py")\n  code q = run("a_lines.py", reads="nowhere.csv")\n  code r = run("a_lines.py", makes="fig.pdf")'
+    code += '\n  code e = run("e_slow.py", timeout=0.6)\n  code g = run("g_old.py", out="old.csv")\n  code h = run("h_csv.py", out="out.csv")\n  code i = run("i_out.py", out="out.json")\n  code l = run("l_args.py", "--x", 3, "two words", "it\'s")' + ('' if ANYWHERE else '\n  code o = run("o_exec")') + '\n  code p = run("gone.py")\n  code q = run("a_lines.py", reads="nowhere.csv")\n  code r = run("a_lines.py", makes="fig.pdf")'
     put("prog/main.tex", paper(code, "Speed was \\val{a[\"mean speed\"]}{6.6}.\n\n\\begin{claim}{C1}\nSo it is.\n\\end{claim}\n"))
     put("prog/slow.tex", paper('  code s = run("e_slow.py")'))
     put("prog/venv.tex", paper('  code v = run("l_args.py")'))
@@ -63,6 +64,7 @@ def make(at):
     put("latex/sec/one.tex", "\\section{One}\n\\begin{claim}{C1}\nFirst.\n\\end{claim}\n"); put("latex/sec/two.tex", "\\section{Two}\r\nWords.\r\n")
     put("latex/fatal.tex", "\\documentclass{nosuchclass}\n\\begin{document}\nx\n\\end{document}\n")
     put("latex/japanese.tex", "% !TEX program = lualatex\n\\documentclass{article}\n\\usepackage{ronri}\n\\begin{document}\nPlain words.\n\\end{document}\n")
+    put("latex/lua.tex", "% !TEX program = lualatex\n" + HEAD + "Here \\undefinedhere it is.\n\nSee \\ref{nowhere}.\n" + TAIL)
     put("crlf.tex", (HEAD + "One.\nTwo.\n" + TAIL).replace("\n", "\r\n")); put("old.ronri", "question Q: 問い\nconclusion K: 結論\n    answers: Q\ngiven M: 既知\n    cite: k\nM => K\n")
     put("notes.tex", "\\section{only a part}\n"); put("deep/a/b/four.tex", paper()); put("deep/a/b/c/five.tex", paper())
     open(os.path.join(at, "latin.tex"), "wb").write(HEAD.encode() + b"caf\xe9" + TAIL.encode())
@@ -70,7 +72,7 @@ def make(at):
     if not WIN:
         os.makedirs(os.path.join(at, "prog/sub/.venv/bin")); os.symlink("/usr/bin/python3", os.path.join(at, "prog/sub/.venv/bin/python"))
     put("prog/sub/x.py", "print('x = 1')\n"); put("prog/sub/p.tex", paper('  code x = run("x.py")'))
-    git = lambda *a: subprocess.run(["git", "-c", "user.name=A", "-c", "user.email=a@b", "-c", "commit.gpgsign=false", *a], cwd=os.path.join(at, "repo"), check=True, capture_output=True, env={**os.environ, "GIT_AUTHOR_DATE": "2026-01-02T03:04:05", "GIT_COMMITTER_DATE": "2026-01-02T03:04:05", "GIT_CONFIG_GLOBAL": "/dev/null"})
+    git = lambda *a: subprocess.run(["git", "-c", "user.name=A", "-c", "user.email=a@b", "-c", "commit.gpgsign=false", *a], cwd=os.path.join(at, "repo"), check=True, capture_output=True, env={**os.environ, "GIT_AUTHOR_DATE": "2026-01-02T03:04:05+0000", "GIT_COMMITTER_DATE": "2026-01-02T03:04:05+0000", "GIT_CONFIG_GLOBAL": "/dev/null"})
     put("repo/in/p.tex", HEAD + "\\input{part}\n" + TAIL); put("repo/in/part.tex", "One.\n"); git("init", "-q"); git("add", "."); git("commit", "-qm", "first é")
     put("repo/in/part.tex", "Two.\n"); git("commit", "-qam", "second"); put("repo/other.txt", "x"); git("add", "."); git("commit", "-qm", "other")
     put("repo/in/p.tex", HEAD + "\\input{part}\nMore.\n" + TAIL); git("commit", "-qam", "third")
@@ -177,7 +179,7 @@ def scenario(call, root, lane):
         go.start(); time.sleep(1.5); ask("run", name="prog/slow.tex", text=t); ask("progress", lambda x: [x["running"], 0 < x["seconds"] < 4], name="prog/slow.tex")
         ask("progress", lambda x: x["running"], name="prog/slow.tex", stop=True); go.join(); log.append(("stopped", got)); ask("progress", name="prog/slow.tex"); ask("open", name="prog/slow.tex")
     if lane == "latex":
-        for n in ("errors", "bib", "parts", "fatal", "japanese"):
+        for n in ("errors", "bib", "parts", "fatal", "japanese", "lua"):
             run(f"latex/{n}.tex", draft=True)
         ask("to_page", name="latex/parts.tex", line=9)
     if lane == "files":
@@ -249,6 +251,15 @@ def differ(a, b, at=""):
     return [] if a == b else [f"{at}: {str(a)[:300]!r} | {str(b)[:300]!r}"]
 
 
+def elsewhere(x, key=""):
+    """Without what cannot be the same on another system: the exact picture and size of a page, and links to programs."""
+    if isinstance(x, dict):
+        return {k: elsewhere(v, k) for k, v in x.items() if "/.venv/" not in k}
+    if isinstance(x, list):
+        return len(x) if key == "pages" else [elsewhere(v) for v in x]
+    return "picture" if isinstance(x, str) and re.fullmatch("[0-9a-f]{64}", x) and key != "hash" else x
+
+
 def left(root):
     """What lies in the folder at the end."""
     out = {}
@@ -298,7 +309,9 @@ def main():
             t.run()
     ts = [threading.Thread(target=gated, args=(t,)) for t in work]; [t.start() for t in ts]; [t.join() for t in ts]
     if known:
-        got.update({("py", k): v for k, v in known.items()}); [got.update({("rs", k): json.loads(json.dumps(got["rs", k]))}) for k in lanes]
+        for k in lanes:
+            for side, (a, x) in (("py", known[k]), ("rs", json.loads(json.dumps(got["rs", k])))):
+                got[side, k] = elsewhere(a), {f: v for f, v in x.items() if "/.venv/" not in f}
     if "--write" in more:
         json.dump({k: got["rs", k] for k in lanes}, open(more["--write"], "w"), ensure_ascii=False, separators=(",", ":"))
     n = bad = 0
@@ -312,7 +325,7 @@ def main():
                 print("  from here on, the two were asked different things"); break
             n += 1; d = differ(v, w)
             if d:
-                bad += 1; print("*", k[:170]); [print("     ", z[:420]) for z in d[:8]]
+                bad += 1; print("*", k[:170]); [print("     ", z[:900]) for z in d[:8]]
         d = differ(x, y); n += len(x)
         if d:
             bad += 1; print(f"* what {lane} left behind"); [print("     ", z[:420]) for z in d[:8]]

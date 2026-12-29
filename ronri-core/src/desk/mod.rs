@@ -66,6 +66,9 @@ impl Disk for Folder {
     fn list(&self, path: &str) -> Vec<(String, bool)> {
         std::fs::read_dir(native(path)).into_iter().flatten().flatten().map(|x| (x.file_name().to_string_lossy().into_owned(), x.path().is_dir())).collect()
     }
+    fn link(&self, path: &str) -> bool {
+        std::fs::symlink_metadata(native(path)).is_ok_and(|x| x.is_symlink())
+    }
     fn executable(&self, path: &str) -> bool {
         system::executable(&native(path))
     }

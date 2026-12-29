@@ -12,6 +12,7 @@
       await press('Add Examples'); await say('examples', !!await until(() => $('#home').textContent.includes('sleep.tex')));
       await press('sleep.tex'); await say('paper opens', !!await until(() => S.name === 'sleep.tex' && document.querySelectorAll('.node').length > 5), S.v.errors + ' errors');
       await say('picture of a PDF figure', !!await until(() => [...document.querySelectorAll('#map img')].some(i => i.naturalWidth > 100), 15000)); await t('picture', 'main map');
+      await say('nothing on the map scrolls', [...document.querySelectorAll('.node, .node *')].every(e => !/auto|scroll/.test(getComputedStyle(e).overflow)));
       const from = performance.now(); await t('menu', 'run');
       const ask = await until(() => document.querySelector('dialog[open]'), 8000); await say('asks before running', !!ask, ask?.textContent.slice(0, 160)); await nap(500); await t('picture', 'main ask');
       ask && [...ask.querySelectorAll('button')].find(b => b.textContent === 'Allow and Run').click();
