@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ronri: check the numbers and the argument of a LaTeX paper</title>
+<meta name="description" content="Ronri compares the numbers in a LaTeX paper with its tables and scripts, and checks whether each conclusion rests on the evidence given for it. Open source, and usable in the browser.">
+<link rel="icon" href="icon.png"><link rel="stylesheet" href="site.css"><link rel="alternate" hreflang="ja" href="ja/">
+</head>
+<body>
+<div class="home">
+<nav class="top" aria-label="Ronri"><b><img src="icon.png" alt="">Ronri</b><a href="tutorial/">Tutorial</a><a href="guide/">Notation</a><a href="https://github.com/astroumeda/ronri">GitHub</a><a href="ja/" lang="ja">日本語</a></nav>
+<main>
+<h1>Does your paper say what your data show?</h1>
+<p class="lead">Ronri checks a LaTeX paper the way a compiler checks a program. It compares the numbers in the text with your tables and scripts, and tests whether each conclusion rests on the evidence you give for it.</p>
+<p class="go"><a href="try/">Try it in your browser</a><a href="#install">Install</a></p>
+<p class="small">Nothing to install and no account. Your papers stay in your browser and are not uploaded. Click <b>Add Examples</b>, open <b>sleep-broken</b>, and choose <b>Problems</b>.</p>
+<figure><img src="problems.jpg" width="1280" height="800" alt="The editor with a paper that is broken on purpose. On the right, a list of problems, such as a number that differs from the table, each with a button that repairs it."><figcaption>An example that is broken on purpose. Many problems can be repaired with one click.</figcaption></figure>
+
+<h2>What it finds</h2>
+<dl class="finds">
+<div><dt>A number that differs from its table or script</dt><dd>the text says 12.1, but tab:recall["Deprived","Recall"] is 11.2</dd></div>
+<div><dt>A conclusion stronger than its support</dt><dd>K1 is declared strict, but the argument only reaches conjecture</dd></div>
+<div><dt>An assumption that the paper does not mention</dt><dd>K1 depends on A1 (…) without saying so</dd></div>
+<div><dt>An argument that goes round in a circle</dt><dd>the argument is circular: C2 -&gt; C3 -&gt; C2</dd></div>
+<div><dt>A p value that does not follow from its test</dt><dd>t(38) = 1.32 gives p = .195, but the text says p = .32</dd></div>
+</dl>
+<p>It also compares two versions of a paper, and reports when a revision, by a co-author or an AI, made a conclusion weaker.</p>
+
+<h2>How it works</h2>
+<p>You name the statements in your <code>.tex</code> file and write down what supports what. It stays an ordinary LaTeX paper, and the marks do not change the typeset page.</p>
+<pre><code>\begin{claim}{C1}
+Sleep loss lowered recall to \val{tab:recall["Deprived","Recall"]}{11.2} words.
+\end{claim}
+
+\begin{logic}
+  tab:recall -&gt;[A1] C1     % the table supports C1, if assumption A1 holds
+  C1 ~&gt; K1                 % C1 only suggests the conclusion K1
+\end{logic}</code></pre>
+<p>You can start small. Without any marks, Ronri already checks statistics such as p values. With <code>\val</code> alone, it checks your numbers.</p>
+
+<h2 id="install">Install</h2>
+<p>To run your analysis scripts and make the PDF as well, install Ronri on your computer. It needs Python 3.9 or later, and a TeX distribution for the PDF.</p>
+<pre><code>pip install "git+https://github.com/astroumeda/ronri.git@v0.10.2#subdirectory=ronri"
+ronri check paper.tex      # check a paper
+ronri studio folder        # open the editor</code></pre>
+
+<h2>Learn more</h2>
+<ul>
+<li><a href="tutorial/">Tutorial</a>: write one short paper from start to finish, with pictures</li>
+<li><a href="guide/">Notation</a>: every mark and what it means</li>
+<li><a href="https://github.com/astroumeda/ronri/blob/main/ronri/README.md">All features</a>, on GitHub</li>
+</ul>
+
+<h2>What it cannot tell you</h2>
+<p>Ronri checks the form of an argument, not whether it is true. Whether the data are sound, or a cited paper says what you cite it for, remains for you and your referees to judge.</p>
+<p>It is an early version. Tables in the <code>deluxetable</code> of AASTeX are not read yet. If something is unclear or goes wrong, please <a href="https://github.com/astroumeda/ronri/issues">open an issue</a>.</p>
+</main>
+<footer>Ronri is open source under the <a href="https://github.com/astroumeda/ronri/blob/main/LICENSE">MIT licence</a>. © 2026 H. Umeda</footer>
+</div>
+</body>
+</html>
