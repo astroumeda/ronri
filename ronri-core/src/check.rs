@@ -8,6 +8,7 @@
 //!   do conditions over table values hold.
 use crate::code::State;
 use crate::eval::{evaluate, in_text, Env};
+use crate::json::Json;
 use crate::logic::{atoms, key, possible, show, Form, Opposites};
 use crate::map::Map;
 use crate::model::*;
@@ -30,6 +31,12 @@ fn tone() -> [(i64, &'static Re); 2] {
         (2, re!(r"\b(?:shows?|showed|shown|demonstrates?|demonstrated|confirms?|confirmed|reveals?|revealed)\b|示した|示された|実証した|実証された|明らかにした|明らかになった", "i")),
     ]
 }
+
+/// Wording that leaves a statement open.
+fn hedge() -> &'static Re {
+    re!(r"[?？]|\b(?:may|might|could|possibl[ey]|possibility|potentially|perhaps|probably|likely|suggests?|hypothes[ie]s|conjectures?|towards?|speculat\w+)\b|かもしれ|可能性|仮説|予想|推測|示唆|だろう|か$", "i")
+}
+const UNCHECKED: &str = "whether the arrows are sound, whether the title and the conclusions are what the paper should say, whether anything is missing";
 
 /// Keep only undominated pairs: at least as strong with fewer assumptions wins.
 fn add_grade(grades: &mut Vec<Grade>, new: &Grade) -> bool {
@@ -537,15 +544,71 @@ impl<'a> Checker<'a> {
         String::new()
     }
 
-    fn check_tone(&mut self, id: &str, text: &str, line: usize, place: &str) {
-        let Some(g) = self.chosen.get(id) else { return };
+    /// Is the wording stronger than the statement?
+    fn check_tone(&mut self, id: &str, text: &str, line: usize, place: &str) -> bool {
+        let Some(g) = self.chosen.get(id) else { return false };
         let level = self.nodes.get(id).and_then(|n| n.strength).filter(|s| *s > 0).unwrap_or(3).min(g.0);
         for (need, pattern) in tone() {
             if level < need {
                 if let Some(m) = pattern.search(text) {
-                    return self.warn("tone", format!("{id} is {}, but {place} says \"{}\"", strength_name(level), m.s(0)), line, &[], &[id]);
+                    self.warn("tone", format!("{id} is {}, but {place} says \"{}\"", strength_name(level), m.s(0)), line, &[], &[id]);
+                    return true;
                 }
             }
+        }
+        false
+    }
+
+    /// A title that states a mere possibility has to say so. Which statement it stands for is up to the author.
+    fn check_title(&mut self, id: &str, line: usize) {
+        let Some(n) = self.nodes.get(id).cloned() else { return };
+        let said = self.paper.meta.get("title").map_or("", |x| x);
+        if !is(&n, &["claim", "conclusion", "hypothesis"]) || hedge().search(strip(said)).is_some() {
+            return;
+        }
+        let how = match self.chosen.get(id) {
+            Some(g) if !self.excluded_hypothesis(&n) => if n.strength.filter(|s| *s > 0).unwrap_or(3).min(g.0) == 1 { "conjecture".to_string() } else { String::new() },
+            _ => self.standing(id),
+        };
+        if matches!(how.as_str(), "conjecture" | "left open" | "excluded") {
+            let note = "say so (may, suggests), make it a question, or let the title state what the paper concludes; a title that only names the topic needs no \\states";
+            self.warn("title", format!("the title states {id} as a fact, but it is {how}"), line, &[note], &[id]);
+        }
+    }
+
+    // ---- the result ----
+    fn excluded_hypothesis(&self, n: &Node) -> bool {
+        n.kind == "hypothesis" && self.truth.get(&n.id).is_some_and(|t| t.value == "false")
+    }
+    /// In a few words, how firmly the paper holds a statement.
+    fn standing(&self, id: &str) -> String {
+        let Some(n) = self.nodes.get(id) else { return "in a file that is not open".into() };
+        if self.excluded_hypothesis(n) {
+            return "excluded".into();
+        }
+        if is(n, &["claim", "conclusion", "hypothesis"]) {
+            return self.chosen.get(id).map_or(if n.kind == "hypothesis" { "left open" } else { "no support" }.into(), crate::view::grade_text);
+        }
+        kind_name(&n.kind).unwrap_or("").into()
+    }
+    /// What the paper says, side by side, for a person to judge. Nothing in it is a verdict.
+    pub fn overview(&self) -> Json {
+        let p = self.paper;
+        let of = |kind: &str| self.nodes.values().filter(|n| n.kind == kind).cloned().collect::<Vec<_>>();
+        let ends = of("conclusion");
+        let mut tied: Vec<&str> = vec![];
+        for s in p.states.iter().filter(|s| s.title && (self.nodes.has(&s.id) || p.extern_.has(&s.id))) {
+            if !tied.contains(&s.id.as_str()) {
+                tied.push(&s.id);
+            }
+        }
+        let answers = |q: &str| ends.iter().filter(|k| attr(k, "answers").iter().any(|x| x == q)).map(|k| k.id.clone()).collect::<Vec<String>>();
+        obj! {
+            "title": p.meta.get("title").cloned().unwrap_or_default(),
+            "unchecked": UNCHECKED,
+            "tied": Json::Arr(tied.iter().map(|i| obj! {"id": *i, "text": self.nodes.get(i).map_or(String::new(), |n| n.text.clone()), "standing": self.standing(i)}).collect()),
+            "questions": Json::Arr(of("question").iter().map(|q| obj! {"id": &q.id, "text": &q.text, "ends": answers(&q.id)}).collect()),
+            "ends": Json::Arr(ends.iter().map(|k| obj! {"id": &k.id, "text": &k.text, "standing": self.standing(&k.id), "judged": self.judge(k)}).collect()),
         }
     }
 
@@ -1055,7 +1118,10 @@ impl<'a> Checker<'a> {
                 self.error("undefined", format!("\\states refers to {}, which is not defined", s.id), s.line, &[], &[]);
                 continue;
             }
-            self.check_tone(&s.id, &s.text, s.line, if s.abstract_ { "the abstract" } else { "this sentence" });
+            let place = if s.abstract_ { "the abstract" } else if s.title { "the title" } else { "this sentence" };
+            if !self.check_tone(&s.id, &s.text, s.line, place) && s.title {
+                self.check_title(&s.id, s.line);
+            }
         }
         let ends: Vec<Rc<Node>> = self.all().into_iter().filter(|n| n.kind == "conclusion").collect();
         if let Some(abs) = p.abstract_ {

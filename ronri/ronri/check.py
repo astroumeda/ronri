@@ -29,6 +29,17 @@ TONE = {  # wording that is only allowed at this strength or above
 }
 
 
+HEDGE = re.compile(r"[?？]|\b(?:may|might|could|possibl[ey]|possibility|potentially|perhaps|probably|likely|suggests?|hypothes[ie]s|conjectures?|towards?|speculat\w+)\b|かもしれ|可能性|仮説|予想|推測|示唆|だろう|か$", re.I)
+UNCHECKED = "whether the arrows are sound, whether the title and the conclusions are what the paper should say, whether anything is missing"
+
+
+def grade_text(grade: Grade) -> str:
+    s, hyp = grade
+    if any(a[0] == "?" for a in hyp):
+        return "incomplete"
+    return STRENGTH_NAME[s] + (f", assuming {', '.join(sorted(hyp))}" if hyp else "")
+
+
 def add_grade(grades: List[Grade], new: Grade) -> bool:
     """Keep only undominated pairs: at least as strong with fewer assumptions wins."""
     s, h = new
@@ -321,15 +332,26 @@ class Result(Verdicts, Formulas):
             nid = weak[0]
         return ""
 
-    def check_tone(self, nid: str, text: str, line: int, where: str) -> None:
+    def check_tone(self, nid: str, text: str, line: int, where: str) -> bool:
+        """Is the wording stronger than the statement?"""
         if nid not in self.chosen:
-            return
+            return False
         level = min(self.nodes[nid].strength or 3, self.chosen[nid][0])
         for need, pattern in TONE.items():
             m = pattern.search(text)
             if m and level < need:
                 self.warn("tone", f"{nid} is {STRENGTH_NAME[level]}, but {where} says \"{m[0]}\"", line, nodes=[nid])
-                return
+                return True
+        return False
+
+    def check_title(self, nid: str, line: int) -> None:
+        """A title that states a mere possibility has to say so. Which statement it stands for is up to the author."""
+        n, said = self.nodes[nid], self.paper.meta.get("title", "")
+        if n.kind in ("claim", "conclusion", "hypothesis") and not HEDGE.search(said.strip()):
+            how = self.standing(nid) if nid not in self.chosen or n.kind == "hypothesis" and self.truth[nid].value == "false" else "conjecture" if min(n.strength or 3, self.chosen[nid][0]) == 1 else ""
+            if how in ("conjecture", "left open", "excluded"):
+                self.warn("title", f"the title states {nid} as a fact, but it is {how}", line,
+                          ["say so (may, suggests), make it a question, or let the title state what the paper concludes; a title that only names the topic needs no \\states"], [nid])
 
     def check_strength(self) -> None:
         for n in self.nodes.values():
@@ -471,7 +493,8 @@ class Result(Verdicts, Formulas):
             if s.id not in self.nodes and s.id not in p.extern:
                 self.error("undefined", f"\\states refers to {s.id}, which is not defined", s.line)
                 continue
-            self.check_tone(s.id, s.text, s.line, "the abstract" if s.abstract else "this sentence")
+            if not self.check_tone(s.id, s.text, s.line, "the abstract" if s.abstract else "the title" if s.title else "this sentence") and s.title and s.id in self.nodes:
+                self.check_title(s.id, s.line)
         ends = [n for n in self.nodes.values() if n.kind == "conclusion"]
         said = {s.id for s in p.states if s.abstract and (p.full or not s.hidden)}
         if p.abstract:
@@ -529,6 +552,28 @@ class Result(Verdicts, Formulas):
             if steps and all(x in unseen for x in steps):
                 self.warn("hidden", f"nothing that is printed supports {self.label(n.id)}: {', '.join(steps)} {'are' if len(steps) > 1 else 'is'} hidden", n.line,
                           ["say that something is left out, for example with hide={The proof is in the supplement.}"], [n.id, *steps])
+
+    # ---- the result ----
+    def standing(self, nid: str) -> str:
+        """In a few words, how firmly the paper holds a statement."""
+        n = self.nodes.get(nid)
+        if not n:
+            return "in a file that is not open"
+        if n.kind == "hypothesis" and self.truth[nid].value == "false":
+            return "excluded"
+        if n.kind in ("claim", "conclusion", "hypothesis"):
+            return grade_text(self.chosen[nid]) if nid in self.chosen else "left open" if n.kind == "hypothesis" else "no support"
+        return KINDS[n.kind]
+
+    def overview(self) -> dict:
+        """What the paper says, side by side, for a person to judge. Nothing in it is a verdict."""
+        p = self.paper
+        ends = [n for n in self.nodes.values() if n.kind == "conclusion"]
+        tied = dict.fromkeys(s.id for s in p.states if s.title and (s.id in self.nodes or s.id in p.extern))
+        return dict(title=p.meta.get("title", ""), unchecked=UNCHECKED,
+                    tied=[dict(id=i, text=self.nodes[i].text if i in self.nodes else "", standing=self.standing(i)) for i in tied],
+                    questions=[dict(id=q.id, text=q.text, ends=[k.id for k in ends if q.id in k.attrs.get("answers", [])]) for q in self.nodes.values() if q.kind == "question"],
+                    ends=[dict(id=k.id, text=k.text, standing=self.standing(k.id), judged=self.judge(k.id)) for k in ends])
 
     def run(self) -> "Result":
         self.look()

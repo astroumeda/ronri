@@ -232,7 +232,7 @@ class Programs(Case):
         more = text.replace('run("s.py",', 'run("s.py", "--all",')  # another command, e.g. from a proposal
         self.assertEqual(app.do_run("p.tex", more)["stage"], "permission")
         self.assertIn("runs a program on your computer: python3 s.py --all", " ".join(cautions("p.tex", text, more)))
-        self.assertIn("passed", cli("test", "p.tex"))
+        self.assertIn("form: no errors", cli("test", "p.tex"))
 
     def test_programs_end_with_the_app(self):
         self.put("s.py", "import os, time\nopen('pid', 'w').write(str(os.getpid()))\ntime.sleep(30)")

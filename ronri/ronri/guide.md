@@ -198,6 +198,10 @@ A test outranks a judgement. A statement whose support is false becomes undecide
 
 `\states{K1}{sentence}` ties a sentence to a statement made elsewhere. Every sentence of the abstract should state something the body establishes, with wording no stronger than its strength; background goes in `\states{}{...}`. `\val{expression}{17.8}` ties a printed number to a table or a program.
 
+The title can state something too: `\title{\states{K1}{Sleep loss lowers recall}}`. If what it states is only a conjecture, or a hypothesis left open, it has to say so (`may`, `suggests`, a question mark), or there is a warning. A title that only names the topic needs no `\states`.
+
+No errors means that the form of the argument is in order, no more. The result therefore lists the title, the questions and the conclusions with their strength and who judged them, for a person to compare. "Judged by: nobody" and "tied to: nothing" are facts, not faults.
+
 Sections are ordinary `\section`s. Questions belong in the introduction, conclusions in the discussion or conclusion, and a claim should come after what it relies on.
 
 ## What is not printed
@@ -218,6 +222,7 @@ Hidden parts are checked like all others. `\usepackage[full]{ronri}`, or *Show h
 - Return the whole file. Leave everything you were not asked to change exactly as it is, preamble included.
 - Do not invent observations, numbers or references. If something is missing, write `... -> C1` or say so in the summary.
 - Never write, change or keep alive a `judged=` in the name of a person: only that person can judge. Suggest it in the summary instead.
+- Do not tie the title to a statement, or change what it is tied to, without saying so in the summary: what the paper is about is for the author to decide.
 - You cannot run programs. Do not state what one would report; use the results you were given, and leave a changed test undecided.
 - Do not loosen a `test`, `when` or `assert` to make an error disappear.
 - Do not change or invent a unit to make an error disappear. If you do not know what a program reports in, say so in the summary.

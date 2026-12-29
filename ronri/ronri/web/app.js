@@ -537,7 +537,7 @@ panels.pdf = box => {
   const r = S.run, head = h('div', {class: 'pane-head'}); box.append(head);
   const again = key => e => { S[key] = e.target.checked; tell(); if (S.run || key === 'draft' && S.v.errors) run(); };
   panels.pdfbar = () => { head.replaceChildren(r?.pages.length ? h('span', {class: 'intro'}, r.text === S.text ? `${count(r.pages.length, 'page')}${r.full ? ', hidden parts included' : S.v.hides.length ? `, ${count(S.v.hides.length, 'hidden part')} left out` : ''}. Click a passage to find it in the source, double-click to see it on the map.` : 'The source has changed since this run.') : '',
-    r?.pages.length && S.v.hides.length ? h('label', {class: 'toggle', title: 'Also typeset the parts that are hidden from the paper'}, h('input', {type: 'checkbox', checked: S.full, onchange: again('full')}), 'Show hidden parts') : '', r?.pages.length ? h('button', {onclick: savePdf}, 'Save PDF') : ''); };
+    r?.pages.length && S.v.hides.length ? h('label', {class: 'toggle', title: 'Also typeset the parts that are hidden from the paper'}, h('input', {type: 'checkbox', checked: S.full, onchange: again('full')}), 'Show hidden parts') : '', r?.pages.length ? h('button', {title: 'The title, the questions and the conclusions side by side', onclick: () => view('check')}, 'What It Says') : '', r?.pages.length ? h('button', {onclick: savePdf}, 'Save PDF') : ''); };
   panels.pdfbar();
   if (!r?.pages.length) return box.append(empty('doc', 'Not Typeset Yet', 'Run the paper to see it here. Its programs run first, then the argument is checked. Nothing is typeset while there are errors in it.', h('button', {class: 'primary', onclick: () => run()}, 'Run')), h('label', {class: 'toggle', style: 'justify-content:center;margin-top:-20px'}, h('input', {type: 'checkbox', checked: S.draft, onchange: again('draft')}), 'Typeset despite errors'));
   box.dataset.run = r.id;
@@ -563,7 +563,7 @@ const pick = guard(async (r, page, x, y) => {
 /* the lines of the source that print an object: its own, and those that state it elsewhere */
 function printedAt(id) {
   const n = node(id), all = S.run?.full, out = [], veiled = q => !all && S.v.hides.some(([a, b]) => a <= q.start && q.end <= b);
-  for (const q of [...(n.start >= 0 && !['formula', 'code'].includes(n.kind) && (all || !n.hidden) ? [n] : []), ...S.v.states.filter(q => q.id === id)]) if (!veiled(q)) for (let k = code.line(q.start), end = code.line(q.end); k <= end; k++) if (code.rows[k - 1]?.text.trim()) out.push(k);
+  for (const q of [...(n.start >= 0 && !['formula', 'code'].includes(n.kind) && (all || !n.hidden) ? [n] : []), ...S.v.states.filter(q => q.id === id && !q.title)]) if (!veiled(q)) for (let k = code.line(q.start), end = code.line(q.end); k <= end; k++) if (code.rows[k - 1]?.text.trim()) out.push(k);
   return [...new Set(out)];
 }
 /* what of the selection can be seen in the PDF; when it is not printed itself, the nearest that is */
@@ -644,13 +644,24 @@ panels.code = box => {
 };
 
 panels.check = box => {
-  const list = finds(); if (!list.length) return box.append(empty('done', 'No Problems', 'The argument has no gaps in its form. What is marked ○ is taken as true without a check, and a citation shows only that a source is named, not that it says so.'));
+  const list = finds(), bad = list.some(d => d.level === 'error');
+  if (!list.length) box.append(h('div', {class: 'headline'}, icon('done', 22), h('strong', {}, 'No Errors in Form')), h('p', {class: 'sub'}, 'What is marked ○ is taken as true without a check, and a citation shows only that a source is named, not that it says so.'));
+  if (!bad) box.append(...sayings());
   for (const [name, part] of [['Argument', S.v.diags], ['Typesetting (Last Run)', S.run?.diags || []]]) {
-    if (!part.length) continue; if (S.run?.diags?.length) box.append(h('h2', {class: 'section'}, name));
+    if (!part.length) continue; if (S.run?.diags?.length || !bad) box.append(h('h2', {class: 'section'}, S.run?.diags?.length ? name : 'Findings'));
     box.append(h('div', {class: 'box list'}, part.map(d => { const mark = icon(d.level === 'error' ? 'error' : 'warning', 18); mark.classList.add('badge', d.level); return h('div', {class: 'item ' + d.level}, mark, h('div', {}, h('p', {}, rich(sentence(d.msg))), h('span', {class: 'kind'}, `${title(d.level)}: ${d.code}`), d.notes.map(x => h('small', {style: 'display:block'}, sentence(x))),
       h('div', {class: 'row'}, d.fixes.map(f => h('button', {onclick: () => commit(...f.ops)}, f.label)), !WEB && d.code === 'not-run' && h('button', {onclick: () => run()}, 'Run') || '', d.line ? h('button', {class: 'link', onclick: () => code.go(d.line, {focus: true})}, `Go to ${spot(d.line)}`) : null, h('button', {class: 'link', onclick: () => consult(`Find a way to resolve this finding, and fix it.\n${d.code}${d.line ? ` (line ${d.line})` : ''}: ${d.msg}`, d.nodes[0])}, 'Ask Claude…')))); })));
   }
+  if (bad) box.append(...sayings());
 };
+/* what the paper says, side by side: a person judges it, so nothing here is marked right or wrong */
+function sayings() {
+  const o = S.v.overview, told = new Set(), top = S.text.search(/\\title\s*[[{]/), row = (cls, name, text, line, ...more) => h('button', {class: 'say ' + cls, disabled: !line, title: line ? `Go to ${spot(line)}` : null, onclick: () => code.go(line, {focus: true})}, h('b', {}, name), h('span', {}, rich(text), more.map(x => h('small', {}, x))));
+  const end = id => { const k = o.ends.find(k => k.id === id); if (told.has(id)) return row('end', id, 'as above', node(id).line); told.add(id); return row('end', id, k.text, node(id).line, title(k.standing), `Judged by: ${k.judged}`); };
+  return [h('h2', {class: 'section'}, 'What the Paper Says'), h('p', {class: 'sub'}, `Not checked: ${o.unchecked}.`), h('div', {class: 'box says'},
+    row('', 'Title', o.title || 'None', top < 0 ? 0 : code.line(top), `Tied to: ${o.tied.map(x => `${x.id} (${x.standing})`).join(', ') || 'nothing'}`),
+    o.questions.flatMap(q => [row('', q.id, q.text, node(q.id).line), ...q.ends.map(end)]), o.ends.filter(k => !told.has(k.id)).map(k => end(k.id)))];
+}
 function consult(text, id) { S.ask = text; S.adopt = null; S.useFocus = !!id; if (id && node(id)) select({node: id}, 'panel'); S.tab = 'claude'; show(); $('#ask')?.focus(); }
 
 /* what exactly differs */
@@ -731,7 +742,7 @@ panels.versions = async box => {
 };
 
 /* ---- toolbar and start page ---- */
-const verdictLine = () => { const n = S.v.errors; return n ? count(n, 'error') : S.v.programs.some(p => p.status !== 'fresh') ? 'Holds so far, programs not run' : 'Argument holds'; };
+const verdictLine = () => { const n = S.v.errors; return n ? count(n, 'error') : S.v.programs.some(p => p.status !== 'fresh') ? 'No errors so far, programs not run' : 'No errors in form'; };
 let telling = false;
 function tell() {
   if (!MAC || telling) return; telling = true;

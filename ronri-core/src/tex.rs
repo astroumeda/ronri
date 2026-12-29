@@ -293,6 +293,17 @@ impl<'d> TexReader<'d> {
     }
 
     // ---- structure ----
+    /// \states at i, whose arguments begin at k.
+    fn state(&mut self, i: usize, k: usize, section: Option<usize>, abstract_: bool) {
+        let line = self.at(i);
+        let a = self.braces(k);
+        let (Some(a), Some(b)) = (a, a.and_then(|a| self.braces(a.1 as usize + 1))) else {
+            return self.r.error("latex", "\\states takes two arguments: \\states{C1}{text}", line, &[]);
+        };
+        let (id, text) = (strip(&Self::cut(&self.t, a)).to_string(), plain(&Self::cut(&self.m, b)));
+        self.r.p.states.push(State { id, text, line, start: i as isize, end: b.1 + 1, section, abstract_, hidden: false, title: false });
+    }
+
     fn scan(&mut self) {
         let step = re!(concat!(
             r"\\(begin|end)\s*\{([^{}]*)\}|\\(chapter|section|subsection|subsubsection|paragraph)(\*?)(?![a-zA-Z])|\\(label|states|val|title|abstract)\s*(?=\{)|\\(appendix)\b",
@@ -310,10 +321,20 @@ impl<'d> TexReader<'d> {
         let mut labels: Map<(usize, usize)> = Map::new(); // line and position
         let (mut counters, mut appendix, mut included, mut top) = ([0usize; 5], false, false, "");
         self.r.p.full = re!(r"\\usepackage\s*\[([^\]]*)\]\s*\{ronri\}").all(&self.m[..self.head], 0).iter().any(|x| split(&x.s(1)).iter().any(|o| o == "full"));
+        let mut whole = NONE;
         if let Some(end) = re!(r"\\title\s*(?:\[[^\]]*\])?\s*(?=\{)").find(&self.m, 0).map(|m| m.end()) {
             let s = self.braces(end).unwrap_or(NONE);
             self.r.p.meta.set("title", plain(&Self::cut(&self.m, s)));
             self.r.p.meta.set("title_span", format!("{},{}", s.0, s.1));
+            whole = s;
+            if s.0 < self.head as isize {
+                // usually it stands in the preamble, where nothing else is read
+                let inner = Self::cut(&self.m, s).chars().collect::<Vec<_>>();
+                for x in re!(r"\\states\s*(?=\{)").all(&inner, 0) {
+                    let at = s.0.max(0) as usize;
+                    self.state(at + x.start(), at + x.end(), None, false);
+                }
+            }
         }
         if let Some(b) = re!(r"\\(?:bibliography|addbibresource)\s*\{([^}]*)\}").find(&self.m, 0).map(|m| m.s(1)) {
             self.r.p.meta.set("bibliography", b);
@@ -385,12 +406,7 @@ impl<'d> TexReader<'d> {
                             }
                         }
                     }
-                    ("states", Some(a), Some(b)) => {
-                        let inside = stack.iter().any(|e| e.env == "abstract");
-                        let id = strip(&Self::cut(&self.t, a)).to_string();
-                        self.r.p.states.push(State { id, text: plain(&Self::cut(&m, b)), line, start: i as isize, end: b.1 + 1, section: here, abstract_: inside, hidden: false });
-                    }
-                    ("states", ..) => self.r.error("latex", "\\states takes two arguments: \\states{C1}{text}", line, &[]),
+                    ("states", ..) => self.state(i, x.end(), here, stack.iter().any(|e| e.env == "abstract")),
                     ("val", Some(a), Some(b)) => {
                         let (expr, text) = (strip(&Self::cut(&self.t, a)).to_string(), strip(&Self::cut(&self.t, b)).to_string());
                         self.r.p.values.push(Value { line, expr, text, start: b.0, end: b.1 });
@@ -421,9 +437,11 @@ impl<'d> TexReader<'d> {
         }
         let hides = self.r.p.hides.clone();
         let veil = |i: isize| hides.iter().any(|h| h.start <= i && i < h.end);
+        let title = whole;
         let whole = self.r.p.abstract_;
         for s in &mut self.r.p.states {
             s.hidden = veil(s.start);
+            s.title = title.0 <= s.start && s.start < title.1;
             s.abstract_ |= whole.is_some_and(|a| a.0 <= s.start && s.start < a.1);
         }
         for n in self.r.p.nodes.values_mut() {

@@ -74,6 +74,32 @@ class Reading(unittest.TestCase):
         self.assertIn("tone", codes(SLEEP.replace("These data suggest", "These data prove")))
         self.assertIn("abstract", codes(re.sub(r"\\begin\{abstract\}[\s\S]*?\\end\{abstract\}", "", SLEEP)))
 
+    def test_the_title_states_something(self):
+        title = lambda new, text=SLEEP: re.sub(r"\\title\{[^}]*\}", lambda m: "\\title" + new, text, count=1)
+        found = lambda text: [(d.level, d.code) for d in check(parse(PATH, text)).diags if d.code in ("title", "tone", "undefined", "latex")]
+        guess = title("{\\states{K9}{Sleep Builds Memory}}").replace("\\begin{logic}", "\\begin{hypothesis}{K9}\nSleep builds memory.\n\\end{hypothesis}\n\\begin{logic}\n  K1 ~> K9", 1)
+        self.assertEqual([("error", "undefined")], found(title("{\\states{K9}{Sleep}}")))
+        self.assertEqual([("error", "latex")], found(title("{\\states{K1}}")))
+        self.assertEqual([("warning", "title")], found(guess))
+        self.assertEqual([("warning", "title")], found(guess.replace("  K1 ~> K9", "")))  # left open
+        self.assertEqual([("warning", "tone")], found(guess.replace("{Sleep Builds", "{Proof That Sleep Shows")))
+        for fine in ("Sleep May Build Memory", "Does Sleep Build Memory?", "睡眠は記憶を作るか"):
+            self.assertEqual([], found(guess.replace("Sleep Builds Memory}}", fine + "}}")), fine)
+        self.assertEqual([], found(title("[Short]{\\states{K1}{Sleep Loss Impairs Memory}}")))
+        self.assertEqual([], found(title("{\\states{}{Sleep Builds Memory}}")))
+        self.assertEqual([], found(title("{Sleep} % \\title{\\states{K9}{x}}")))
+
+    def test_what_the_paper_says(self):
+        o = check(parse(PATH, SLEEP)).overview()
+        self.assertEqual(([], ["K1"], "nobody"), (o["tied"], o["questions"][0]["ends"], o["ends"][0]["judged"]))
+        tied = SLEEP.replace("\\title{", "\\title{\\states{K1}{", 1).replace("\\begin{conclusion}[", "\\begin{conclusion}[judged=true, by={A. Person}, ")
+        tied = re.sub(r"(\\title\{.*)", r"\1}", tied, count=1)
+        o = check(parse(PATH, tied)).overview()
+        self.assertEqual((["K1"], "A. Person"), ([x["id"] for x in o["tied"]], o["ends"][0]["judged"]))
+        judged = lambda x: check(parse(PATH, tied.replace("judged=true, by={A. Person}", x))).overview()["ends"][0]["judged"]
+        self.assertEqual("A. Person, before its wording changed", judged("judged=true, by={A. Person}, seen=0"))
+        self.assertEqual("A. Person, as unsure", judged("judged=unsure, by={A. Person}"))
+
     def test_order_and_placement(self):
         a, b = SLEEP.index("\\begin{claim}[test"), SLEEP.index("\\begin{logic}\n  tab:recall")
         claims = SLEEP[a:b]

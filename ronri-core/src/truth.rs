@@ -293,6 +293,18 @@ impl Checker<'_> {
         Some(Truth::new(value, "judged", note).on("judged", id))
     }
 
+    /// The person who judged a statement, for the reader of the result.
+    pub fn judge(&self, n: &Node) -> String {
+        let (said, who, seen) = (one(n, "judged").to_lowercase(), one(n, "by"), one(n, "seen"));
+        let who = if who.is_empty() { "somebody".to_string() } else { who };
+        match said.as_str() {
+            "true" | "false" | "unsure" if !seen.is_empty() && seen != wording(n) => format!("{who}, before its wording changed"),
+            "true" => who,
+            "false" | "unsure" => format!("{who}, as {said}"),
+            _ => "nobody".into(),
+        }
+    }
+
     // ---- through the argument ----
     /// "" if the condition of an arrow holds, otherwise why not.
     fn holds(&self, r: &Rule) -> String {

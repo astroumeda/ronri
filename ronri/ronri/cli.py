@@ -12,7 +12,7 @@ from dataclasses import asdict
 from typing import List, Optional
 
 from . import code
-from .check import Result, check
+from .check import Result, check, grade_text
 from .model import ARROW_OF, KINDS, STRENGTH_NAME, STRENGTH_WORD, Diag
 from .parser import parse
 from .parts import BEGIN, join, segments
@@ -37,13 +37,6 @@ def show(d: Diag, result: Result) -> str:
     return "\n".join(out)
 
 
-def grade_text(result: Result, grade) -> str:
-    s, hyp = grade
-    if any(a[0] == "?" for a in hyp):
-        return "incomplete"
-    return STRENGTH_NAME[s] + (f", assuming {', '.join(sorted(hyp))}" if hyp else "")
-
-
 def explain(result: Result, nid: str) -> str:
     node = result.nodes[nid]
     grades = result.grades.get(nid)
@@ -53,7 +46,7 @@ def explain(result: Result, nid: str) -> str:
 
     def walk(name, grade, prefix, tail):
         n = result.nodes[name]
-        mark = "" if grade[1] == {name} else f": {grade_text(result, grade)}"
+        mark = "" if grade[1] == {name} else f": {grade_text(grade)}"
         lines.append(f"{prefix}{tail}{name} [{KINDS[n.kind]}{mark}] {n.text}")
         rule, src = result.why[(name, grade)]
         deeper = prefix + {"": "", "├─ ": "│  ", "└─ ": "   "}[tail]
@@ -95,12 +88,26 @@ def finish(result: Result, draft: bool, typeset: Optional[List[Diag]] = None) ->
     if errors:
         print(style("failed", "31;1") + f": {errors} error{'s' * (errors != 1)}, {warnings}")
     else:
-        print(style("passed", "32;1") + f": {warnings}")
-        for k in result.nodes.values():
-            if k.kind == "conclusion" and k.id in result.chosen:
-                print(f"  {k.id} [{grade_text(result, result.chosen[k.id])}] {k.text}")
-                print(style(f"     {result.rests(k.id)}", "2"))
+        print(f"form: no errors, {warnings}")
+        print("\n".join(says(result)))
     return errors
+
+
+def says(result: Result) -> List[str]:
+    """What the paper says, to be read by a person. That there are no errors in its form does not make it right."""
+    o = result.overview()
+    out = [style(f"not checked: {o['unchecked']}", "2"), "", f"title  {o['title'] or '(none)'}"]
+    if result.paper.path.endswith(".tex"):
+        out.append("       tied to: " + (", ".join(f"{x['id']} ({x['standing']})" for x in o["tied"]) or "nothing"))
+    ends, told = {k["id"]: k for k in o["ends"]}, set()
+
+    def end(k: dict) -> List[str]:
+        told.add(k["id"])
+        why = result.rests(k["id"])
+        return [f"  {k['id']}  {k['text']}", f"      {k['standing']}; judged by: {k['judged']}", style(f"      {why[6:] if why.startswith('true; ') else why}", "2")]
+    for q in o["questions"]:
+        out += [f"{q['id']}  {q['text']}"] + [x for i in q["ends"] for x in (end(ends[i]) if i not in told else [f"  {i}  (above)"])]
+    return out + [x for k in o["ends"] if k["id"] not in told for x in end(k)]
 
 
 def run_code(paper, mode: str, stale_only: bool = False) -> None:

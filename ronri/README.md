@@ -167,7 +167,7 @@ The Mac app follows Apple's Human Interface Guidelines: a native toolbar, sideba
 - **Source** with completion of names, labels, table names and citations, and errors on their lines. Many have a one-click repair.
 - **Map** of the argument. Drag from one box to another to connect them; the `.tex` changes accordingly. Selecting an arrow shows how strength and assumptions are computed.
 - **Programs** shows each program with its results; a click inserts a number into the text, tied to its source.
-- **Problems** lists what is wrong or open, with repairs.
+- **Problems** lists what is wrong or open, with repairs. **What the Paper Says** puts the title, the questions and the conclusions side by side, with their strength and who judged them, for you to compare.
 - **PDF** after Run (⌘R). Click the page to find the source; the place of the cursor is marked on the page.
 - **Claude** proposes revisions, which you accept change by change. New numbers and citations are pointed out, since the checker cannot know whether they are true. So is every conclusion that would end up weaker, or assume more, than now.
 - **Versions** to compare with or return to an earlier state, and to see what became of the conclusions since.
@@ -203,6 +203,10 @@ A revision can leave a paper without errors and its conclusion weaker. So a prop
 `ronri compare old.tex new.tex` does the same in a terminal, and fails if anything is weaker. Statements are matched by wording, then by name, so new names alone change nothing. Whether a reworded conclusion still means the same is for you to judge.
 
 ## What it does not do
+
+"No errors in form" is all it can say. It does not know whether the title says what the paper is about, whether an important topic is missing, or whether the paper asks too much. Before you open the paper, write down in one sentence what it says, and in a few lines what it has to contain. Then compare that with the result.
+
+A title can be tied to what it states: `\title{\states{K1}{...}}`. There is a warning if that is only a conjecture and the title does not say so. A title tied to nothing is shown as such, without a warning.
 
 It checks the form of the argument, not the world. Whether the data are real, a cited source says what it is cited for, a program computes the right thing, or a sentence says what its arrow claims is for you and your referees to judge. Arrows are your own claims about strength; the checker holds you to them.
 

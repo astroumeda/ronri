@@ -264,10 +264,13 @@ def ci(path: str, base: str = "", strict: bool = False, draft: bool = False) -> 
 def summary(r: Result, c: Optional[Comparison], name: str, errors: int) -> str:
     """The page GitHub shows for a run."""
     tell = r.paper.local
-    out = [f"## {cell(name)}: " + (f"{errors} error{'s' * (errors != 1)} in the argument" if errors else "the argument holds"), ""]
+    out = [f"## {cell(name)}: " + (f"{errors} error{'s' * (errors != 1)} in the argument" if errors else "no errors in its form"), ""]
     ends = [n for n in r.nodes.values() if n.kind == "conclusion"]
+    o = r.overview()
+    tied = ", ".join(f"{x['id']} ({x['standing']})" for x in o["tied"]) or "nothing"
+    out += [f"Not checked: {o['unchecked']}.", "", f"Title: {cell(o['title']) or '(none)'}" + (f", tied to {cell(tied)}" if r.paper.path.endswith(".tex") else ""), ""]
     if ends:
-        out += ["| conclusion | | on what grounds |", "|---|---|---|"] + [f"| {cell(n.id)} | {cell(n.text)} | {cell(tell(r.rests(n.id))) if n.id in r.truth else ''} |" for n in ends] + [""]
+        out += ["| conclusion | | on what grounds | judged by |", "|---|---|---|---|"] + [f"| {cell(n.id)} | {cell(n.text)} | {cell(tell(r.rests(n.id))) if n.id in r.truth else ''} | {cell(r.judge(n.id))} |" for n in ends] + [""]
     if c:
         for head, xs in (("Weaker than before", c.weaker), ("To check yourself", c.unsure), ("Stronger than before", c.stronger)):
             if xs:

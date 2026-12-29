@@ -7,8 +7,8 @@ import re
 from collections import defaultdict
 from typing import Dict, List, Tuple
 
-from .check import Result
-from .cli import explain, grade_text
+from .check import Result, grade_text
+from .cli import explain
 from .model import KINDS
 
 W, GAPX, GAPY, LINE, PER_LINE = 208, 28, 74, 19, 25
@@ -236,7 +236,7 @@ def render(result: Result) -> str:
     for n in result.nodes.values():
         cx, top, h = pos[n.id]
         grade = result.chosen.get(n.id)
-        tag = grade_text(result, (grade[0], frozenset(a for a in grade[1] if a[0] == "?"))) if grade else ""
+        tag = grade_text((grade[0], frozenset(a for a in grade[1] if a[0] == "?"))) if grade else ""
         boxes.append(f'<button class="node {n.kind}{" bad" if n.id in bad else ""}" data-id="{esc(n.id)}" title="{esc(n.text)}" '
                      f'style="--c:var(--{n.kind});left:{cx - W / 2:.1f}px;top:{top:.1f}px;height:{h}px"><b>{esc(n.id)} {KINDS[n.kind]}<i>{tag}</i></b><p>{esc(n.text)}</p></button>')
         data[n.id] = dict(kind=KINDS[n.kind], text=n.text, body=n.body, why=explain(result, n.id))
@@ -257,7 +257,7 @@ def render(result: Result) -> str:
     blob = json.dumps(dict(nodes=data, edges=[{k: e.get(k) for k in ("a", "b", "all")} for e in edges]), ensure_ascii=False).replace("</", "<\\/")
     return f"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{title}</title><style>{CSS}</style></head>
-<body><header><h1>{title}</h1><span class="verdict{' ng' if n_err else ''}">{f'failed: {n_err} errors' if n_err else 'passed'}</span><div class="legend">{legend}</div></header>
+<body><header><h1>{title}</h1><span class="verdict{' ng' if n_err else ''}">{f'failed: {n_err} errors' if n_err else 'no errors in form'}</span><div class="legend">{legend}</div></header>
 <div id="view"><div id="stage" style="width:{width:.0f}px;height:{height:.0f}px"><svg width="{width:.0f}" height="{height:.0f}"><defs>{markers}</defs>{''.join(paths)}</svg>{''.join(boxes)}</div></div>
 <aside><div id="detail" hidden><h2 id="name"></h2><p id="text"></p><h2>Derivation</h2><pre id="why"></pre></div><h2>Findings</h2>{diags}</aside>
 <script>const D={blob};{JS}</script></body></html>

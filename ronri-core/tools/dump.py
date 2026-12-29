@@ -40,6 +40,7 @@ def check(r):
         "states": {i: [s.status, s.note] for i, s in r.states.items()}, "extern": r.paper.extern,
         "why": [[i, g, short(rule), src] for (i, g), (rule, src) in r.why.items()],
         "text": [r.rests(i) for i in r.nodes],
+        "overview": r.overview(),
     })
 
 

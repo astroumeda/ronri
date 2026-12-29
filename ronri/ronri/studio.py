@@ -197,10 +197,10 @@ def view(path: str, text: str) -> dict:
     rules = [dict(line=r.line, premises=r.premises, target=r.target, strength=r.strength, arrow=ARROW_OF[r.strength], labels=r.labels, when=r.when,
                   discharge=r.discharge, via=r.via, hole=r.hole, silent=r.silent, fixed=r.fixed, calc=working(result, r)) for r in result.rules]
     names = {a for v in tokens.values() for a in v} | set(paper.extern)
-    return dict(text=text, files=segments(text), bare=adopt.bare_paper(paper), title=paper.meta.get("title", ""), nodes=nodes, rules=rules,
+    return dict(text=text, files=segments(text), bare=adopt.bare_paper(paper), title=paper.meta.get("title", ""), overview=result.overview(), nodes=nodes, rules=rules,
                 outline=[dict(level=s.level, title=s.title, line=s.line, role=s.role, number=s.number) for s in paper.outline],
                 abstract=paper.abstract[2] if paper.abstract else 0, bib=bib_keys(path, paper.meta.get("bibliography", "")),
-                states=[dict(id=s.id, text=s.text, line=s.line, abstract=s.abstract, start=u16(s.start), end=u16(s.end)) for s in paper.states],
+                states=[dict(id=s.id, text=s.text, line=s.line, abstract=s.abstract, title=s.title, start=u16(s.start), end=u16(s.end)) for s in paper.states],
                 hides=[] if paper.full else [[u16(h.start), u16(h.end)] for h in paper.hides],
                 loose=[dict(line=x[0], text=x[1], start=u16(x[2]), end=u16(x[3])) for x in paper.loose],
                 programs=[program(result, p) for p in paper.programs.values()],

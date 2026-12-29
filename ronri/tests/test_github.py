@@ -116,7 +116,10 @@ class Together(unittest.TestCase):
         self.assertIn("100%25 of the time", out)
         with open(page, encoding="utf-8") as f:
             text = f.read()
-        self.assertIn("## my paper/p.tex: the argument holds", text)
+        self.assertIn("## my paper/p.tex: no errors in its form", text)
+        self.assertIn("Not checked: whether the arrows are sound", text)
+        self.assertIn("tied to nothing", text)
+        self.assertIn("| nobody |", text)
         self.assertIn("### Weaker than before", text)
         self.assertEqual(1, self.run_ci("--base", first, "--strict")[0])
         self.assertNotIn("::", self.run_ci("--base", first)[1].replace("::error", "::x") if "GITHUB_ACTIONS" not in os.environ else "")

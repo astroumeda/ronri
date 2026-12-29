@@ -192,6 +192,16 @@ class Verdicts:
         note = f"judged {said}" + (f" by {who}" if who else "") + (f" on {one(n, 'on')}" if one(n, "on") else "") + (f": {one(n, 'why')}" if one(n, "why") else "")
         return Truth({"unsure": "unknown"}.get(said, said), "judged", note, {"judged": {n.id}})
 
+    def judge(self, nid: str) -> str:
+        """The person who judged a statement, for the reader of the result."""
+        n = self.nodes[nid]
+        said, who = one(n, "judged").lower(), one(n, "by") or "somebody"
+        if said not in ("true", "false", "unsure"):
+            return "nobody"
+        if one(n, "seen") not in ("", wording(n)):
+            return f"{who}, before its wording changed"
+        return who if said == "true" else f"{who}, as {said}"
+
     # ---- through the argument ----
     def holds(self, r: Rule) -> str:
         """"" if the condition of an arrow holds, otherwise why not."""

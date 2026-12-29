@@ -88,7 +88,7 @@ pub fn paper(p: &Paper) -> Json {
     };
     let section = |s: &Section| obj! {"level": s.level, "title": &s.title, "line": s.line, "start": s.start as i64, "role": &s.role, "label": &s.label, "number": &s.number};
     let state = |s: &State| {
-        obj! {"id": &s.id, "text": &s.text, "line": s.line, "start": s.start as i64, "end": s.end as i64, "section": s.section, "abstract": s.abstract_, "hidden": s.hidden}
+        obj! {"id": &s.id, "text": &s.text, "line": s.line, "start": s.start as i64, "end": s.end as i64, "section": s.section, "abstract": s.abstract_, "hidden": s.hidden, "title": s.title}
     };
     let set = |x: &std::collections::BTreeSet<String>| words(&x.iter().cloned().collect::<Vec<_>>());
     let reason = |((l, c), why): &((usize, Option<String>), String)| arr![c.as_ref().map_or(Json::from(*l), |c| arr![*l, c]), why];
@@ -129,6 +129,14 @@ pub fn paper(p: &Paper) -> Json {
     }
 }
 
+/// An object as a list of its keys and values.
+fn pairs(x: Json) -> Json {
+    match x {
+        Json::Obj(o) => Arr(o.into_iter().map(|(k, v)| arr![k, pairs(v)]).collect()),
+        Arr(a) => Arr(a.into_iter().map(pairs).collect()),
+        x => x,
+    }
+}
 /// The result of the checker.
 pub fn check(c: &Checker) -> Json {
     let truth = |ts: &Map<Truth>| {
@@ -159,5 +167,6 @@ pub fn check(c: &Checker) -> Json {
         arr!["extern", dict(&c.paper.extern_, |x| x.into())],
         arr!["why", many(&c.ways, why)],
         arr!["text", c.nodes.keys().map(|i| c.rests(i)).collect::<Vec<_>>()],
+        arr!["overview", pairs(c.overview())],
     ])
 }

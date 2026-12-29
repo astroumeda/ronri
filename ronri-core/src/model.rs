@@ -284,6 +284,7 @@ pub struct State {
     pub section: Option<usize>,
     pub abstract_: bool,
     pub hidden: bool,
+    pub title: bool,
 }
 
 /// A stretch of the source that is kept but not printed.

@@ -149,6 +149,7 @@ class State:
     section: Optional[int] = None
     abstract: bool = False
     hidden: bool = False
+    title: bool = False
 
 
 @dataclass

@@ -151,6 +151,15 @@ class TexReader(Reader):
         return (i + 1, k - 1) if k > 0 else (-1, -1)
 
     # ---- structure ----
+    def state(self, i: int, k: int, section: Optional[int], abstract: bool) -> None:
+        """\\states at i, whose arguments begin at k."""
+        a, b = self.arg(k)
+        c, d = self.arg(b + 1) if b >= 0 else (-1, -1)
+        if c < 0:
+            self.error("latex", "\\states takes two arguments: \\states{C1}{text}", self.at(i))
+            return
+        self.p.states.append(State(self.p.text[a:b].strip(), plain(self.m[c:d]), self.at(i), i, d + 1, section, abstract))
+
     def scan(self) -> None:
         p, t, m = self.p, self.p.text, self.m
         stack: List[dict] = []
@@ -161,9 +170,12 @@ class TexReader(Reader):
         top = ""
         title = re.search(r"\\title\s*(?:\[[^\]]*\])?\s*(?=\{)", m)
         if title:
-            a, b = self.arg(title.end())
+            a, b = span = self.arg(title.end())
             p.meta["title"] = plain(m[a:b])
             p.meta["title_span"] = f"{a},{b}"
+            if a < self.head:  # usually it stands in the preamble, where nothing else is read
+                for x in re.finditer(r"\\states\s*(?=\{)", m[a:b]):
+                    self.state(a + x.start(), a + x.end(), None, False)
         bib = re.search(r"\\(?:bibliography|addbibresource)\s*\{([^}]*)\}", m)
         if bib:
             p.meta["bibliography"] = bib[1]
@@ -217,12 +229,7 @@ class TexReader(Reader):
                 if e and (not e["labels"] or e["base"] in EQUATIONS):
                     e["labels"].append((name, i))
             elif x[5] == "states":
-                a, b = self.arg(x.end())
-                c, d = self.arg(b + 1) if b >= 0 else (-1, -1)
-                if c < 0:
-                    self.error("latex", "\\states takes two arguments: \\states{C1}{text}", self.at(i))
-                    continue
-                p.states.append(State(t[a:b].strip(), plain(m[c:d]), self.at(i), i, d + 1, here, any(e["env"] == "abstract" for e in stack)))
+                self.state(i, x.end(), here, any(e["env"] == "abstract" for e in stack))
             elif x[5] == "val":
                 a, b = self.arg(x.end())
                 c, d = self.arg(b + 1) if b >= 0 else (-1, -1)
@@ -249,6 +256,7 @@ class TexReader(Reader):
         veil = lambda i: any(h.start <= i < h.end for h in p.hides)
         for s in p.states:
             s.hidden = veil(s.start)
+            s.title = bool(title) and span[0] <= s.start < span[1]
             s.abstract = s.abstract or bool(p.abstract) and p.abstract[0] <= s.start < p.abstract[1]
         for n in p.nodes.values():
             around = [h for h in p.hides if h.start <= n.start and n.end <= h.end]
