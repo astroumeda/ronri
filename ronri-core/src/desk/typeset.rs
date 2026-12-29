@@ -93,7 +93,7 @@ pub fn compile(path: &str, text: &str, build: &str, full: bool) -> Done<(Option<
         }
     }
     let log = Folder.read(&joined(build, "paper.log")).map_or(String::new(), |x| String::from_utf8_lossy(&x).into_owned());
-    let mut all = read_log(&log, text);
+    let mut all = read_log(&if miktex && name == "lualatex" { uncut(&log) } else { log }, text);
     all.extend(diags);
     Ok((Folder.is_file(&pdf).then_some(pdf), all))
 }
@@ -111,6 +111,18 @@ fn place(text: &str, message: &str) -> usize {
         }
     }
     0
+}
+/// The LuaTeX of MiKTeX cannot be told to keep a message on one line. It cuts at 79 bytes, or up to two beside that around a letter
+/// of several bytes. A line that only happens to be that long gains the next one, which hides nothing: a message is found inside a line.
+fn uncut(log: &str) -> String {
+    let mut out = String::with_capacity(log.len());
+    for line in log.replace("\r\n", "\n").split('\n') {
+        out.push_str(line);
+        if !(77..=80).contains(&line.len()) {
+            out.push('\n');
+        }
+    }
+    out
 }
 fn read_log(log: &str, text: &str) -> Vec<Json> {
     let log = log.replace("\r\n", "\n");
@@ -166,7 +178,7 @@ pub fn pages(pdf: &str, stem: &str, scale: f64, most: usize) -> Done<Vec<(f64, f
     }
     let gs = ["gs", "gswin64c", "mgs"].iter().find_map(|x| system::which(x, &[])).ok_or("showing pages needs Ghostscript")?;
     let mut c = Command::new(gs);
-    c.args(["-q", "-dSAFER", "-dBATCH", "-dNOPAUSE", "-sDEVICE=png16m", &format!("-dLastPage={most}"), &format!("-r{}", 72.0 * scale), "-dTextAlphaBits=4", "-dGraphicsAlphaBits=4", &format!("-sOutputFile={stem}-%d.png"), pdf]);
+    c.args(["-q", "-dSAFER", "-dBATCH", "-dNOPAUSE", "-sDEVICE=png16m", &format!("-dLastPage={most}"), &format!("-r{}", 72.0 * scale), "-dTextAlphaBits=4", "-dGraphicsAlphaBits=4", &format!("-sOutputFile={}-%d.png", show(stem)), &show(pdf)]);
     system::output(&mut c, 180.0).ok_or("the PDF could not be drawn")?;
     let mut out = vec![];
     while let Some(x) = Folder.read(&format!("{stem}-{}.png", out.len() + 1)).filter(|x| x.len() > 24) {
@@ -204,4 +216,22 @@ pub fn to_page(build: &str, line: i64) -> Vec<Json> {
 pub fn to_line(build: &str, page: i64, x: f64, y: f64) -> i64 {
     let got = synctex(&["edit".into(), "-o".into(), format!("{page}:{}:{}:paper.pdf", repr(x), repr(y))], build);
     got.iter().find(|r| val(r, "Input").is_some_and(|x| x.ends_with("paper.tex"))).and_then(|r| val(r, "Line")).and_then(|x| strip(&x).parse().ok()).unwrap_or(0)
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn messages_cut_by_luatex() {
+        // as LuaTeX wrote them, in folders with long names
+        for log in [
+            "\n/private/tmp/a-folder-1/s/743843512400/scratchpad/lualine/論文 の とても \nながい なまえの ふぉるだに ある にほんごの ろんぶん で\nす よ/paper.tex:3: Undefined control sequence.\nl.3 Here \\undefinedhere\n                        it is.\n",
+            "\r\n/private/tmp/a-folder-1/s/743843512400/scratchpad/lualine/aé論 b 文書 long n\r\name long name long name long name long name x/paper.tex:3: Undefined control seq\r\nuence.\r\nl.3 Here \\undefinedhere\r\n",
+        ] {
+            let got = super::read_log(&super::uncut(log), "");
+            assert_eq!(got.len(), 1);
+            assert_eq!(got[0].get("msg").str(), Some("Undefined control sequence"));
+            assert_eq!(got[0].get("line").int(), Some(3));
+            assert_eq!(got[0].get("notes").arr()[0].str(), Some("at: Here \\undefinedhere"));
+        }
+    }
 }

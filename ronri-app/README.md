@@ -4,7 +4,7 @@ Ronri as one program for the Mac and for Windows, made with [Tauri](https://taur
 
 | | Mac | Windows |
 |---|---|---|
-| State | built and tested on macOS 26, Apple silicon | the code passes the Rust compiler's check for Windows, but no program has been built or tried yet |
+| State | built and tested on macOS 26, Apple silicon | built and operated by a script on a Windows computer of GitHub (x64, MiKTeX) at every push; no person has used it on a PC yet |
 | Pages of the PDF | PDFKit | Windows.Data.Pdf |
 | LaTeX | MacTeX | TeX Live or MiKTeX |
 
@@ -28,13 +28,15 @@ On a Mac, the code for Windows can be checked, but not built into a program:
 cargo check --locked --target x86_64-pc-windows-msvc
 ```
 
-To try first on a Windows computer, because no check here can tell:
+GitHub does the same for Windows at every push: `../.github/workflows/windows.yml`. It also starts the app there, adds the examples, runs their programs, makes the PDF with MiKTeX in a folder with a space and Japanese in its name, saves, and closes. Then it compares what the core answers with what it answered on a Mac (`../ronri-core/tests/mac.json`).
 
-1. It starts, shows the examples, and saves (also with a folder whose name has spaces or Japanese in it).
-2. Run: a Python program, stopping it, and one that starts another program.
-3. The PDF with TeX Live and with MiKTeX, whose options differ; clicking a page to find its source; a LaTeX error at the right line.
-4. The size and sharpness of the pages, on a screen with 150 % scaling too.
-5. Ctrl+R and F5 run the paper and do not load the page anew; closing the window saves first.
+What only a person at a Windows PC can tell:
+
+1. The first start of a downloaded, unsigned program: Windows warns, and may need WebView2 on Windows 10.
+2. Typing Japanese with the input method, the mouse, and choosing a folder in the dialog of the system.
+3. The size and sharpness of the pages, on a screen with 150 % scaling too.
+4. Ctrl+R and F5 run the paper and do not load the page anew.
+5. TeX Live, whose options differ from those of MiKTeX.
 6. The `claude` command: a `claude.exe` is used before a `claude.cmd`, which cannot be given text of several lines.
 
 ## What to know

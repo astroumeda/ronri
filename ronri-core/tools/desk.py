@@ -256,6 +256,8 @@ def elsewhere(x, key=""):
     if isinstance(x, dict):
         return {k: elsewhere(v, k) for k, v in x.items() if "/.venv/" not in k}
     if isinstance(x, list):
+        if key == "boxes":  # the synctex of MiKTeX names a box twice, and some without a height
+            x = [b for i, b in enumerate(x) if b.get("h") and b not in x[:i]]
         return len(x) if key == "pages" else [elsewhere(v) for v in x]
     return "picture" if isinstance(x, str) and re.fullmatch("[0-9a-f]{64}", x) and key != "hash" else x
 
