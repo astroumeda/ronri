@@ -1,6 +1,7 @@
 [package]
 name = "ronri-core"
 version = "0.10.2"
+license = "MIT"
 edition = "2021"
 description = "The reading and checking part of Ronri, for the Mac, Windows and the browser"
 
