@@ -10,6 +10,8 @@ You name the claims, the evidence and the assumptions in your `.tex` file and sa
 - a claim that nothing supports, a circular argument, an objection left without an answer
 - a revision, by a co-author or an AI, that made a conclusion weaker
 
+**[Try it in your browser](https://astroumeda.github.io/ronri/try/)**, or see the [website](https://astroumeda.github.io/ronri/) ([日本語](https://astroumeda.github.io/ronri/ja/)).
+
 The paper stays an ordinary LaTeX paper, and the marks do not change the typeset page. The check uses no AI and sends nothing anywhere. Only if you ask Claude for a revision from the editor is the paper sent, as a whole.
 
 <img src="ronri/ronri/tutorial/25-fall.jpg" width="800" alt="The editor: the parts of the paper on the left, its LaTeX source in the middle, the map of its argument on the right">
@@ -78,7 +80,7 @@ Tables are read from `tabular`, `tabularx`, `tabulary` and `longtable`, but not 
 ## More
 
 - [Everything it does](ronri/README.md), and the [full notation](ronri/ronri/guide.md)
-- The tutorial with pictures opens from the editor. There is an earlier one in Japanese, without the chapters 13 to 15: 日本語のチュートリアル（少し前の版）は、`ronri/tutorial-ja/index.html` をブラウザで開いてください。
+- The [tutorial](https://astroumeda.github.io/ronri/tutorial/) with pictures, and an [earlier one in Japanese](https://astroumeda.github.io/ronri/tutorial/ja/), without the chapters 13 to 15
 
 | Folder | |
 |---|---|
