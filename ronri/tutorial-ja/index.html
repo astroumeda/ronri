@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Ronriチュートリアル</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#1d1d1f);--soft:light-dark(#f5f5f7,#2a2a2d);--ink:light-dark(#1d1d1f,#f5f5f7);--sub:light-dark(#6e6e73,#a1a1a6);--line:light-dark(#d2d2d7,#424245);--link:light-dark(#0066cc,#2997ff);--mark:#d9215c}
+*{box-sizing:border-box;min-width:0}html{scroll-padding-top:32px}@media(prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.8 system-ui,-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;line-break:strict;-webkit-font-smoothing:antialiased}
+.page{display:grid;grid-template-columns:232px minmax(0,800px);gap:64px;max-width:1160px;margin:auto;padding:0 32px}
+nav{position:sticky;top:0;align-self:start;max-height:100vh;overflow:auto;padding:72px 0 32px;font-size:14px;line-height:1.5}nav b{display:block;margin:0 0 8px 12px;font-weight:600}nav a{display:block;padding:5px 12px;border-radius:8px;color:var(--ink);text-decoration:none}nav a:hover{background:var(--soft)}nav a[aria-current]{background:var(--soft);font-weight:600}
+main{padding:72px 0 80px}h1{font-size:44px;line-height:1.2;letter-spacing:-.01em;margin:0 0 16px;font-weight:700}.lead{font-size:21px;line-height:1.65;color:var(--sub);margin-bottom:20px}
+h2{font-size:30px;line-height:1.35;margin:88px 0 14px;font-weight:700}h2 span{display:block;font-size:17px;font-weight:600;color:var(--sub)}h3{font-size:20px;line-height:1.5;margin:40px 0 8px;font-weight:600}
+p{margin:0 0 16px}ol,ul{margin:0 0 20px;padding-left:1.5em}li{margin-bottom:8px}.marks{list-style:none;padding:0}li::marker{color:var(--sub);font-weight:600}a{color:var(--link)}b,strong{font-weight:600}
+code{font:.88em ui-monospace,"SF Mono",Menlo,Consolas,"Hiragino Sans",monospace;background:var(--soft);border-radius:5px;padding:2px 6px;overflow-wrap:anywhere}
+pre{background:var(--soft);border-radius:14px;padding:18px 20px;overflow-x:auto;margin:0;font:13px/1.7 ui-monospace,"SF Mono",Menlo,Consolas,"Hiragino Sans",monospace}pre code{background:none;padding:0;font:inherit;overflow-wrap:normal}
+.block{position:relative;margin:0 0 20px}.block button{position:absolute;right:10px;top:10px;font:500 12px system-ui;border:0;background:light-dark(#e3e3e8,#48484b);color:var(--ink);border-radius:14px;min-height:28px;padding:4px 14px}.block button:hover{background:light-dark(#d8d8de,#545458)}:focus-visible{outline:3px solid light-dark(#0071e380,#2997ff99);outline-offset:1px}
+figure{margin:24px 0 28px}figure img{display:block;width:100%;height:auto;box-shadow:0 0 0 1px light-dark(#0000001a,#ffffff26);border-radius:12px}.window img{border-radius:2%/3.2%;box-shadow:0 0 0 1px light-dark(#0000001a,#ffffff26),0 18px 50px light-dark(#0000002b,#00000080)}.part img{max-width:512px}
+figcaption{color:var(--sub);font-size:14px;line-height:1.6;margin-top:12px}
+.n{display:inline-block;width:1.6em;height:1.6em;line-height:1.6em;border-radius:50%;background:var(--mark);color:#fff;font-weight:700;font-size:.74em;text-align:center;vertical-align:.14em;margin:0 .15em}
+.note{background:var(--soft);border-radius:14px;padding:16px 20px;margin:0 0 20px}.note p:last-child{margin:0}.note b:first-child{display:block}
+.scroll{overflow-x:auto;margin-bottom:20px}table{border-collapse:collapse;width:100%;font-size:15px;line-height:1.65}td,th{border-bottom:1px solid var(--line);padding:10px 16px 10px 0;text-align:left;vertical-align:top}th{color:var(--sub);font-weight:600;font-size:13px}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:start}summary{color:var(--link);margin-bottom:14px}kbd{font:inherit;font-weight:600;white-space:nowrap}
+footer{color:var(--sub);font-size:13px;border-top:1px solid var(--line);margin-top:72px;padding-top:18px}
+@media(max-width:940px){.page{display:block;padding:0 20px;max-width:840px}nav{position:static;max-height:none;padding:40px 0 0}nav div{columns:2;column-gap:8px}main{padding-top:36px}h1{font-size:34px}.lead{font-size:18px}h2{font-size:26px;margin-top:64px}}
+@media(max-width:600px){.pair{grid-template-columns:1fr}}
+@media print{nav,.block button{display:none}.page{display:block}h2,h3{break-after:avoid}figure{break-inside:avoid}}
+</style>
+</head>
+<body>
+<div class="page">
+<nav aria-label="目次"><b>目次</b><div><a href="#tour">1. 画面の見方</a><a href="#look">2. 例を動かす</a><a href="#start">3. 自分の論文を始める</a><a href="#code">4. プログラムをつなぐ</a><a href="#table">5. 表を結果と照合する</a><a href="#claim">6. 主張に条件を付ける</a><a href="#rebuttal">7. 反論を扱う</a><a href="#judge">8. 人の判断を記録する</a><a href="#hide">9. 細かい説明を隠す</a><a href="#change">10. データが変わったとき</a><a href="#program">11. 論理式、関数、クラス、単位を使う</a><a href="#finish">12. 仕上げる</a><a href="#list">13. 早見表</a></div></nav>
+<main>
+<h1>Ronriチュートリアル</h1>
+<p class="lead">小さな論文を一本、最初から最後まで書きます。題材は「コーヒーを飲むと計算は速くなるか」という架空の実験で、数字も練習用に作ったものです。</p>
+<p>Ronriは、論文をプログラムのように扱います。主張や仮定、図、表に名前を付け、「何から何が言えるか」を書くと、つながりの切れた主張や、数値の食い違いを知らせます。もとになるファイルは、ふつうのLaTeX一つだけです。</p>
+
+<h2 id="tour"><span>1</span>画面の見方</h2>
+<p>アプリを開くと、論文の一覧が出ます。まず <span class="n">1</span><b>Add Examples</b>を押して、例を三つ入れてください。<span class="n">2</span>の<b>＋</b>は、新しい論文を作るボタンです。</p>
+<figure class="window"><img src="01-home.jpg" alt="論文の一覧の画面" width="1600" height="600" loading="lazy"><figcaption>すでに例が入っているときは、Add Examplesは出ません。</figcaption></figure>
+<p>一覧から<b>sleep</b>を開きます。画面は次のように分かれています。</p>
+<figure class="window"><img src="02-window.jpg" alt="論文を開いた画面の六つの部分" width="1600" height="1000" loading="lazy"></figure>
+<div class="scroll"><table>
+<tr><th>場所</th><th>役割</th></tr>
+<tr><td><span class="n">1</span> サイドバー</td><td>節ごとに、主張や図の名前が並ぶ。押すと、ソースのその場所へ移る</td></tr>
+<tr><td><span class="n">2</span> ソース</td><td>論文のLaTeX。ここに書いたものがすべてのもとになる</td></tr>
+<tr><td><span class="n">3</span> 右の面</td><td>地図、PDF、問題の一覧などを表示する</td></tr>
+<tr><td><span class="n">4</span> 表示の切り替え</td><td>右の面に何を出すかを選ぶ（<kbd>⌘1</kbd>から<kbd>⌘6</kbd>）。数字は、確認が必要な件数</td></tr>
+<tr><td><span class="n">5</span> 追加</td><td>主張や証拠、図などを加える</td></tr>
+<tr><td><span class="n">6</span> 実行（Run）</td><td>プログラムを動かし、論理を検査し、PDFを作る（<kbd>⌘R</kbd>）</td></tr>
+</table></div>
+<p>題名の下には、いまの状態が短く出ます。同じ操作は、すべてメニューバーからもできます。</p>
+
+<h2 id="look"><span>2</span>例を動かす</h2>
+<h3>実行する</h3>
+<p><b>Run</b>（<kbd>⌘R</kbd>）を押します。この論文は解析プログラムを使うので、初回だけ許可を求められます。動かすコマンドを確かめて、<span class="n">1</span><b>Allow and Run</b>を押します。</p>
+<figure class="part"><img src="03-permission.jpg" alt="プログラムの実行を許可するかどうかを尋ねる画面" width="1024" height="594" loading="lazy"></figure>
+<p>プログラムが動き、結果と論文が照合され、問題がなければPDFができます。PDFのどこかを押すと、ソースの対応する行へ移ります。</p>
+<figure class="window"><img src="04-pdf.jpg" alt="PDFができた画面" width="1600" height="1000" loading="lazy"></figure>
+<h3>論理の地図を読む</h3>
+<p><b>Map</b>を選びます。箱は主張や証拠、矢印は「ここからこれが言える」という関係です。上の根拠から、下の結論へ流れます。</p>
+<figure class="part"><img src="05-map.jpg" alt="睡眠の論文の論理の地図" width="1023" height="1494" loading="lazy"><figcaption>右下のボタンで、拡大、縮小、全体表示ができます。「?」を押すと、箱と矢印の種類の説明が出ます。</figcaption></figure>
+<p>結論<code>K1</code>の箱を押すと、詳しい内容が下に出ます。<b>Truth</b>の<span class="n">1</span>は、この結論が何を根拠に真とされているかです。ここでは、計算、文献、人の判断、そして仮定A2に支えられています。</p>
+<figure class="part"><img src="06-truth.jpg" alt="K1が真とされる根拠" width="1007" height="453" loading="lazy"></figure>
+<h3>わざと壊してみる</h3>
+<p>ソースの80行目あたりにある<code>{17.8}</code>を<code>{17.9}</code>に書き換えてください。<span class="n">1</span>すぐに行が赤くなります。<b>Problems</b>を選ぶと、理由が出ています。<span class="n">2</span><b>Write 17.8</b>を押すと直ります。</p>
+<figure class="window"><img src="07-problem.jpg" alt="本文の数値が表と食い違うというエラー" width="1600" height="1000" loading="lazy"></figure>
+<p><b>sleep-broken</b>は、よくある誤りを集めた例です。慣れてきたら、Problemsを見ながら直してみてください。</p>
+
+<h2 id="start"><span>3</span>自分の論文を始める</h2>
+<p>左上の<b>＜</b>で一覧に戻り、右上の<b>＋</b>（<kbd>⌘N</kbd>）を押します。題名に「コーヒーを飲むと計算は速くなるか」と入れて、<b>Create</b>を押します。</p>
+<figure class="part"><img src="08-title.jpg" alt="新しい論文の題名を入れる画面" width="1024" height="451" loading="lazy"></figure>
+<p>骨組みの入った論文ができます。</p>
+<figure class="window"><img src="09-new.jpg" alt="骨組みの入った新しい論文" width="1600" height="1000" loading="lazy"></figure>
+<p>名前の付いた部分は、<code>\begin{種類}{名前}</code>と<code>\end{種類}</code>で囲まれています。PDFでは囲みは見えず、中の文だけがふつうの文章として組まれます。</p>
+<p>英語で入っている仮の文を、次のように書き換えます。</p>
+<div class="scroll"><table id="texts">
+<tr><th>名前</th><th>もとの文</th><th>書き換え後</th></tr>
+<tr><td>概要の <code>K1</code></td><td>State your answer to the question in one sentence.</td><td>コーヒーを飲んだ組は計算が速かった。</td></tr>
+<tr><td>問い <code>Q1</code></td><td>What does this paper find out?</td><td>コーヒーを飲むと計算は速くなるか。</td></tr>
+<tr><td>仮定 <code>A1</code></td><td>Something the argument takes for granted.</td><td>二つの組の計算力は、もともと同じだった。</td></tr>
+<tr><td>結論 <code>K1</code></td><td>The answer to the question.</td><td>コーヒーは計算を速くすると考えられる。</td></tr>
+</table></div>
+<p>最後の<code>logic</code>の中が、論理の部分です。ここはPDFに出ません。</p>
+<div class="block"><pre><code>\begin{logic}
+  E1 -&gt;[A1] C1     % E1から、A1を仮定すれば、C1が言える
+  C1 -&gt; K1         % C1から、K1が言える
+\end{logic}</code></pre></div>
+<p>保存は自動です。間違えたら<kbd>⌘Z</kbd>で戻せます。</p>
+
+<h2 id="code"><span>4</span>プログラムをつなぐ</h2>
+<p>論文の数値は、手で写さずにプログラムから持ってきます。</p>
+<ol>
+<li><b>Programs</b>を選び、<span class="n">1</span><b>Add a Program…</b>を押します。</li>
+<li><span class="n">2</span>に<code>coffee.py</code>と入れて、<span class="n">3</span><b>Create</b>を押します。できたファイルが、テキストエディタで開きます。</li>
+<li>中身を次のものに置き換えて、保存します。</li>
+</ol>
+<figure class="part"><img src="10-add.jpg" alt="新しいプログラムを加えるメニュー" width="1023" height="830" loading="lazy"></figure>
+<div class="block"><pre><code id="program">import json
+from statistics import mean
+
+# 20問を解くのにかかった秒数（練習用に作った数字）
+water = [62, 58, 65, 60, 63, 59, 61, 64]
+coffee = [55, 52, 58, 54, 57, 53, 56, 51]
+
+print(json.dumps({
+    "水": {"秒": mean(water)},
+    "コーヒー": {"秒": mean(coffee)},
+    "差": mean(water) - mean(coffee),
+}, ensure_ascii=False))</code></pre></div>
+<p>結果をJSONで<code>print</code>するだけで、論文から使えるようになります。<code>p = 0.01</code>のような行を出力する形でもかまいません。</p>
+<p><b>Run</b>を押して実行を許可し、<b>Programs</b>に戻ると、<span class="n">1</span>結果が並んでいます。<b>Insert</b>を押すと、ソースのカーソルの位置に、その数値が入ります。</p>
+<figure class="part"><img src="11-results.jpg" alt="プログラムの結果の一覧" width="991" height="479" loading="lazy"></figure>
+<div class="note"><p>この段階では「<code>coffee</code>がどの結論にもつながっていない」という警告が出ます。次の章でつなぐと消えます。</p></div>
+
+<h2 id="table"><span>5</span>表を結果と照合する</h2>
+<p>仮の証拠<code>E1</code>を、本物の表に取り替えます。<code>\begin{evidence}</code>から<code>\end{evidence}</code>までを消して、次の表を入れます。</p>
+<div class="block"><pre><code id="table-new">\begin{table}[ht]
+  \centering
+  \begin{tabular}{lr}
+    \toprule
+    飲み物 &amp; 秒 \\
+    \midrule
+    水 &amp; 61.5 \\
+    コーヒー &amp; 53.5 \\
+    \bottomrule
+  \end{tabular}
+  \caption{20問を解くのにかかった時間の平均}
+  \label{tab:time}
+\end{table}</code></pre></div>
+<p>続いて、<code>logic</code>の中の<code>E1 -&gt;[A1] C1</code>の行を、次の二行に替えます。</p>
+<div class="block"><pre><code id="table-logic">  assert tab:time == coffee
+  tab:time -&gt;[A1] C1</code></pre></div>
+<p>一行目は「表の数値は、すべてプログラムの結果と同じはず」という検査です。実は、上の表には間違いを一つ入れてあります。<b>Problems</b>の<span class="n">1</span>で、コーヒーの秒数が違うと指摘されます。<span class="n">2</span>の<code>53.5</code>を<code>54.5</code>に直してください。</p>
+<figure class="window"><img src="12-table.jpg" alt="表とプログラムの食い違いを指摘するエラー" width="1600" height="1000" loading="lazy"></figure>
+
+<h2 id="claim"><span>6</span>主張に条件を付ける</h2>
+<p>主張<code>C1</code>の最初の二行を、次のものに替えます。</p>
+<div class="block"><pre><code id="claim-new">\begin{claim}[test={coffee["差"] &gt; 5}]{C1}
+コーヒーを飲んだ組は、平均で\val{coffee["差"]}{7}秒速かった（表\ref{tab:time}）。</code></pre></div>
+<ul>
+<li><code>test={…}</code>は、この主張が真になる条件です。プログラムの結果で、真か偽かが決まります。</li>
+<li><code>\val{式}{7}</code>は、印刷される数値7を、式の値と照合します。</li>
+</ul>
+<p>地図では、<span class="n">1</span>C1に「✓ computed」（計算で確認）と付きます。</p>
+<figure class="window"><img src="13-claim.jpg" alt="C1が計算で確認された状態の地図" width="1600" height="1000" loading="lazy"></figure>
+
+<h2 id="rebuttal"><span>7</span>反論を扱う</h2>
+<p>地図でC1を押し、<span class="n">1</span><b>Add a Rebuttal</b>を押します。</p>
+<figure class="part"><img src="14-rebuttal.jpg" alt="反論を加えるボタン" width="1023" height="500" loading="lazy"></figure>
+<p>反論<code>R1</code>が加わるので、文を書きます。</p>
+<div class="block"><pre><code id="rebuttal-text">目が覚めただけで、計算力が上がったわけではないかもしれない。</code></pre></div>
+<p>答えていない反論はエラーになり、結論は「未決」に変わります。対応は二つあります。</p>
+<ul>
+<li><strong>答える:</strong> R1を選んで<b>Add an Answer</b>を押し、反論を退ける主張を書きます。</li>
+<li><strong>限界として認める:</strong> <b>Problems</b>の<span class="n">1</span><b>Accept as a Limitation</b>を押します。</li>
+</ul>
+<p>ここでは限界として認めます。すると今度は「K1がその限界を断っていない」と出るので、<span class="n">2</span><b>Admit A1, R1 in K1</b>を押します。結論の条件に、仮定A1と限界R1が明記されます。</p>
+<div class="pair"><figure class="part"><img src="15-open.jpg" alt="答えていない反論のエラー" width="991" height="332" loading="lazy"></figure><figure class="part"><img src="16-admit.jpg" alt="隠れた仮定のエラー" width="991" height="302" loading="lazy"></figure></div>
+
+<h2 id="judge"><span>8</span>人の判断を記録する</h2>
+<p>仮定A1は、計算でも文献でも確かめられません。こうしたものは、人が判断して名前を残します。地図でA1を押し、<b>Truth</b>の欄を次の順に埋めます。</p>
+<ol class="marks">
+<li><span class="n">1</span><b>By</b>に名前を入れます。</li>
+<li><span class="n">2</span><b>Judged</b>の<b>True</b>を押します。</li>
+<li><span class="n">3</span><b>Because</b>に理由を書きます。</li>
+</ol>
+<figure class="part"><img src="17-judge.jpg" alt="人の判断を記録する欄" width="1007" height="532" loading="lazy"></figure>
+<div class="note"><p>判断は、そのときの文に対するものです。後でA1の文を変えると判断は無効になり、見直すよう警告が出ます。</p></div>
+<h3>箱どうしを線で結ぶ</h3>
+<p>論理は、地図からも書けます。箱の下の丸を別の箱へドラッグすると、関係の種類を選ぶメニューが出ます。選ぶと、<code>logic</code>に一行加わります。今回は使わないので、Escキーで閉じてください。</p>
+<figure class="part"><img src="18-connect.jpg" alt="箱どうしの関係を選ぶメニュー" width="1023" height="1494" loading="lazy"></figure>
+
+<h2 id="hide"><span>9</span>細かい説明を隠す</h2>
+<p>論文では、どこまで説明するかも大事です。詳しい説明は消さずに、ソースに残したまま、論文からだけ省けます。</p>
+<p>A1の<code>\end{assumption}</code>の後に空行を入れて、次の二行を書きます。</p>
+<div class="block"><pre><code id="detail">問題は、二けたの足し算を20問とした。
+どちらの組も、解く前に5分間休んだ。</code></pre></div>
+<p>書いた二行を選択して、<kbd>⇧⌘H</kbd>（メニューのPaper → Hide in Paper, or Show Again）を押します。<span class="n">1</span><code>hidden</code>で囲まれ、斜線が付きます。囲みごと選択してもう一度<kbd>⇧⌘H</kbd>を押すと、元に戻ります。</p>
+<figure class="part"><img src="19-hide.jpg" alt="隠した部分に斜線が付いたソース" width="1023" height="660" loading="lazy"></figure>
+<p><b>Run</b>すると、隠した部分のない論文ができます。PDFの上の<span class="n">1</span><b>Show hidden parts</b>に印を付けると、全部入りで組み直されます。投稿用と、詳しい補足版を、同じファイルから作れます。</p>
+<div class="pair"><figure class="part"><img src="22-short.jpg" alt="隠した部分のないPDF" width="1023" height="1496" loading="lazy"><figcaption>ふだんの論文。2節には仮定の文だけがある</figcaption></figure><figure class="part"><img src="23-full.jpg" alt="隠した部分も入ったPDF" width="1023" height="1496" loading="lazy"><figcaption>全部入り。2節に問題の説明が入る</figcaption></figure></div>
+<h3>主張や図を隠す</h3>
+<p>名前の付いたものは、地図で選んで<span class="n">1</span><b>In paper</b>を<b>Hidden</b>にします。隠しても論理の検査には残ります。<span class="n">2</span><b>Say instead</b>に「証明は補足資料に示す。」などと書くと、その文が代わりに印刷されます。</p>
+<p>ためしに仮定A1を隠すと、「K1はA1に頼っているのに、読者には見えない」という警告がProblemsに出ます。隠すと誤解を招くものは、こうして知らせます。<span class="n">3</span><b>Show A1</b>で戻してください。</p>
+<div class="pair"><figure class="part"><img src="20-printed.jpg" alt="仮定A1を隠す操作" width="1007" height="425" loading="lazy"></figure><figure class="part"><img src="21-misled.jpg" alt="隠した仮定に結論が頼っているという警告" width="991" height="302" loading="lazy"></figure></div>
+
+<h2 id="change"><span>10</span>データが変わったとき</h2>
+<p>測り直して、結果が変わったとします。<code>coffee.py</code>の<code>coffee = …</code>の行を次のように替えて保存し、<b>Run</b>を押します。</p>
+<div class="block"><pre><code id="new-data">coffee = [60, 57, 63, 59, 62, 58, 61, 56]</code></pre></div>
+<figure class="window"><img src="24-changed.jpg" alt="データの変更で三つのエラーが出た画面" width="1600" height="1000" loading="lazy"></figure>
+<p>差は2秒に縮まりました。その結果、次の三つがエラーになります。</p>
+<ul>
+<li>「差は5秒より大きい」という主張C1は、偽になった</li>
+<li>本文の「7秒」は、古い</li>
+<li>表の「54.5」は、古い</li>
+</ul>
+<p>結論K1は、支えを失って「未決」になります。直すべき場所は、これで全部わかります。確かめたら、データを元の行に戻して、もう一度<b>Run</b>してください。</p>
+
+<h2 id="program"><span>11</span>論理式、関数、クラス、単位を使う</h2>
+<p>ここからは応用です。例の<b>fall</b>（コーヒーフィルターの落下実験）を開いてください。一覧になければ、最初の画面の<b>Add Examples</b>で加わります。「空気抵抗は速さに比例する」（H1）と「速さの二乗に比例する」（H2）の、どちらが正しいかを決める論文です。</p>
+<figure class="window"><img src="25-fall.jpg" alt="仮説H1が否定され、H2が残る地図" width="1600" height="1000" loading="lazy"></figure>
+<h3>仮説と論理式</h3>
+<p>まだ正しいと言っていないことは、<code>hypothesis</code>（仮説）に書きます。関係は論理式で書きます。</p>
+<div class="block"><pre><code id="fall-logic">  A1 =&gt; one_of(H1, H2)
+  H1, G1 =&gt;[A2] P1
+  H2, G1 =&gt;[A2] P2</code></pre></div>
+<ul>
+<li>一行目は「H1とH2の、どちらか一つだけが正しい」です。なぜほかの可能性がないのかは、仮定A1が引き受けます。</li>
+<li>二行目は「H1が正しければ、P1が起こるはず」という予測です。</li>
+</ul>
+<p>実験でP1が否定されると、H1も否定され、残ったH2が正しいことになります。この二段階は、Ronriが自分で導きます。使った仮定は、結論まで付いてきます。</p>
+<h3>関数</h3>
+<p>同じ形の論証や計算は、<code>def</code>にまとめます。結果によって、何が言えるかを分けられます。</p>
+<div class="block"><pre><code id="fall-def">  def tested(data: program, key: text, fair: assumption "二つの組は同じ条件か") -&gt; claim:
+    assert data["n"] &gt;= 20, "人数は足りているか"
+    if data["p", key] &lt; 0.05:
+      data -&gt;[fair] return
+    elif data["p", key] &lt; 0.1:
+      data ~&gt;[fair] return
+    else:
+      pass</code></pre></div>
+<p><code>C1 = tested(stats, "記憶", fair=A1)</code>と書いて使います。p値が0.05未満ならデータが支える主張、0.1未満なら予想、それ以外なら何も言えません。<code>assert</code>が満たされないと、この論証は使えません。</p>
+<h3>クラス</h3>
+<p>データ、仮定、満たすべき基準をひとまとめにしたものが、<code>class</code>です。例では、平らなフィルターと円錐形の二つの実験に、同じ<code>Falls</code>を使っています。<code>class 名前(もとの名前):</code>で、性質を引き継いだものも作れます。</p>
+<p><strong>注意:</strong> 「支えがない」ことは、「間違いだ」という証拠にはなりません。「有意でない」ことも同じです。否定するには、否定する根拠が要ります。</p>
+<h3>単位</h3>
+<p>値に単位を付けると、秒とメートルを足すような間違いがエラーになります。例では、いちばん速いフィルターが、3m落ちるまでに十分な速さに達するかを検査しています。</p>
+<div class="block"><pre><code id="fall-unit">  unit cones["fastest"]: m/s
+  assert sqrt(1 - exp(-2 * 9.8[m/s^2] * 3[m] / cones["fastest"]**2)) &gt; 0.99</code></pre></div>
+<ul>
+<li>一行目は「プログラムが出した<code>fastest</code>は、秒速何メートルかを表す」という意味です。</li>
+<li>二行目の<code>3[m]</code>は「3メートル」です。ためしに<code>3[s]</code>へ変えると、<code>unit</code>のエラーになります。<code>exp</code>に入れる値は、単位の打ち消し合った数でなければならないからです。</li>
+</ul>
+<p>表の単位は、<code>時間 (秒)</code>や<code>Time (ms)</code>のような見出しから読み取ります。秒とミリ秒のように、同じ種類の単位は自動で換算します。本文の数値も同じで、プログラムの結果が240秒なら、本文には「4.0分」と書けます。</p>
+<p>単位の分からない値は検査しません。数式の環境に書いた式の単位も、検査しません。</p>
+
+<h2 id="finish"><span>12</span>仕上げる</h2>
+<ul>
+<li><strong>PDFを保存する:</strong> PDFの上の<b>Save PDF</b>で、論文と同じフォルダに入ります。全部入りのものは、名前の最後に<code>-full</code>が付きます。</li>
+<li><strong>版を残す:</strong> <b>Versions</b>で、その時点の状態に名前を付けて残せます。後から、今との違いも見られます。その間に結論が弱くなったり、頼る仮定が増えたりしていれば、<b>Weaker than before</b>に理由と行番号が出ます。Claudeの提案にも同じ表示が付きます。</li>
+<li><strong>Claudeに頼む:</strong> <b>Claude</b>に直してほしいことを書きます。返ってきた案は、変更ごとに選んで取り入れます。</li>
+<li><strong>ほかの環境で組む:</strong> <code>.tex</code>と、隣の<code>ronri.sty</code>、図のファイルを一緒に渡せば、ふつうのLaTeXで同じ論文になります。</li>
+</ul>
+<details><summary>完成したソースを見る</summary>
+<div class="block"><pre><code id="final">\documentclass{ltjsarticle}
+\usepackage{amsmath,amssymb,graphicx,booktabs}
+\usepackage{ronri}
+
+\title{コーヒーを飲むと計算は速くなるか}
+\author{}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\states{K1}{コーヒーを飲んだ組は計算が速かった。}
+\end{abstract}
+
+\section{Introduction}
+
+\begin{question}{Q1}
+コーヒーを飲むと計算は速くなるか。
+\end{question}
+
+\section{Methods}
+
+\begin{assumption}{A1}
+二つの組の計算力は、もともと同じだった。
+\end{assumption}
+
+\begin{hidden}
+問題は、二けたの足し算を20問とした。
+どちらの組も、解く前に5分間休んだ。
+\end{hidden}
+
+\section{Results}
+
+\begin{table}[ht]
+  \centering
+  \begin{tabular}{lr}
+    \toprule
+    飲み物 &amp; 秒 \\
+    \midrule
+    水 &amp; 61.5 \\
+    コーヒー &amp; 54.5 \\
+    \bottomrule
+  \end{tabular}
+  \caption{20問を解くのにかかった時間の平均}
+  \label{tab:time}
+\end{table}
+
+\begin{claim}[test={coffee["差"] &gt; 5}]{C1}
+コーヒーを飲んだ組は、平均で\val{coffee["差"]}{7}秒速かった（表\ref{tab:time}）。
+\end{claim}
+
+\begin{rebuttal}[concede]{R1}
+目が覚めただけで、計算力が上がったわけではないかもしれない。
+\end{rebuttal}
+
+\section{Conclusion}
+
+\begin{conclusion}[answers=Q1, under={A1, R1}]{K1}
+コーヒーは計算を速くすると考えられる。
+\end{conclusion}
+
+\begin{logic}
+  code coffee = run("coffee.py")
+  assert tab:time == coffee
+  tab:time -&gt;[A1] C1
+  C1 -&gt; K1
+  R1 -x C1
+\end{logic}
+
+\end{document}</code></pre></div>
+</details>
+
+<h2 id="list"><span>13</span>早見表</h2>
+<h3>矢印</h3>
+<div class="scroll"><table>
+<tr><th>書き方</th><th>意味</th></tr>
+<tr><td><code>A =&gt; B</code></td><td>厳密に言える（証明、導出）</td></tr>
+<tr><td><code>A -&gt; B</code></td><td>データが支える</td></tr>
+<tr><td><code>A ~&gt; B</code></td><td>予想</td></tr>
+<tr><td><code>A, C -&gt; B</code></td><td>両方そろって言える</td></tr>
+<tr><td><code>A -&gt;[H] B</code></td><td>Hを仮定すれば言える</td></tr>
+<tr><td><code>R -x B</code></td><td>RはBへの反論（反論への答えも同じ書き方）</td></tr>
+<tr><td><code>... -&gt; B</code></td><td>根拠はまだない（埋めるまでエラー）</td></tr>
+</table></div>
+<p>主張の強さは、たどった道のいちばん弱い矢印で決まります。</p>
+<h3>論理式</h3>
+<div class="scroll"><table>
+<tr><th>書き方</th><th>意味</th></tr>
+<tr><td><code>A and B</code>、<code>A or B</code>、<code>not A</code></td><td>両方、少なくとも一方、Aではない</td></tr>
+<tr><td><code>A xor B</code>、<code>A nor B</code>、<code>A nand B</code></td><td>どちらか一方だけ、どちらでもない、両方ではない</td></tr>
+<tr><td><code>A &lt;=&gt; B</code></td><td>同値。片方が言えれば、もう片方も言える</td></tr>
+<tr><td><code>exclusive(A, B, C)</code></td><td>排他。成り立つのは多くても一つ</td></tr>
+<tr><td><code>one_of(A, B, C)</code></td><td>ちょうど一つが成り立つ</td></tr>
+<tr><td><code>equivalent(A, B, C)</code></td><td>全部成り立つか、全部成り立たない</td></tr>
+</table></div>
+<p>矢印の左にも右にも書けます。同値と排他は、それだけで一行にしても書けます。</p>
+<h3>単位</h3>
+<div class="scroll"><table>
+<tr><th>書き方</th><th>意味</th></tr>
+<tr><td><code>unit stats["speed"]: m/s</code></td><td>プログラムの値の単位を決める。割合は<code>\%</code>、単位のない数は<code>1</code></td></tr>
+<tr><td><code>5[m/s]</code></td><td>単位の付いた数</td></tr>
+<tr><td><code>to(stats["time"], "min")</code></td><td>別の単位に換算する</td></tr>
+<tr><td><code>unit words</code></td><td>新しい単位を作る</td></tr>
+<tr><td><code>unit session = 45 min</code></td><td>ほかの単位をもとに、新しい単位を作る</td></tr>
+<tr><td><code>def f(v: number[m/s]):</code></td><td>引数の単位を決める</td></tr>
+</table></div>
+<h3>真偽の印</h3>
+<div class="scroll"><table>
+<tr><th>印</th><th>意味</th></tr>
+<tr><td>✓</td><td>計算・文献・人の判断で確かめたか、確かめたものから導いた</td></tr>
+<tr><td>○</td><td>真とみなしているが、何も確かめていない</td></tr>
+<tr><td>✗</td><td>偽</td></tr>
+<tr><td>?</td><td>未決。まだ実行していないか、支えが偽か未決</td></tr>
+</table></div>
+<h3>隠し方</h3>
+<div class="scroll"><table>
+<tr><th>書き方</th><th>隠れるもの</th></tr>
+<tr><td><code>\begin{claim}[hide]{C2}</code></td><td>その主張</td></tr>
+<tr><td><code>\begin{claim}[hide={証明は略す。}]{C2}</code></td><td>その主張。代わりの文が出る</td></tr>
+<tr><td><code>\begin{hidden}</code> … <code>\end{hidden}</code></td><td>間にあるもの全部（段落、数式、図、証明など）</td></tr>
+<tr><td><code>\hide{…}</code></td><td>文の途中の語句</td></tr>
+</table></div>
+<h3>よく出るエラー</h3>
+<div class="scroll"><table>
+<tr><th>名前</th><th>どうするか</th></tr>
+<tr><td><code>unsupported</code></td><td>主張に根拠がない。<code>logic</code> に矢印を書く</td></tr>
+<tr><td><code>circular</code></td><td>主張が互いを根拠にしている。外からの根拠を足す</td></tr>
+<tr><td><code>hidden-assumption</code></td><td>結論が、断りなく仮定に頼っている。<code>under=</code> に加える</td></tr>
+<tr><td><code>open-rebuttal</code></td><td>反論に答えるか、限界として認める</td></tr>
+<tr><td><code>overclaim</code></td><td>書いた強さに、根拠が届いていない。強さを下げるか、根拠を足す</td></tr>
+<tr><td><code>value</code>、<code>condition</code></td><td>本文や表の数値が、結果と違う</td></tr>
+<tr><td><code>unit</code></td><td>種類の違う単位を足したり比べたりしている。または、単位の書き方が違う</td></tr>
+<tr><td><code>false</code></td><td>条件か人の判断により、主張が偽になっている</td></tr>
+<tr><td><code>contradiction</code></td><td>両立しない二つが、どちらも導けている。どちらかの根拠を見直す</td></tr>
+<tr><td><code>hidden</code></td><td>隠したものを、印刷される文が参照しているか、結論がそれに頼っている</td></tr>
+</table></div>
+<h3>キー操作</h3>
+<div class="scroll"><table>
+<tr><td><kbd>⌘R</kbd></td><td>実行</td></tr>
+<tr><td><kbd>⌘.</kbd></td><td>動いているプログラムを止める</td></tr>
+<tr><td><kbd>⌘1</kbd>〜<kbd>⌘6</kbd></td><td>Map、PDF、Programs、Problems、Claude、Versionsを表示</td></tr>
+<tr><td><kbd>⇧⌘H</kbd></td><td>選択した部分を、論文から隠す・戻す</td></tr>
+<tr><td><kbd>⌘Z</kbd>、<kbd>⇧⌘Z</kbd></td><td>取り消し、やり直し</td></tr>
+<tr><td><kbd>⌘/</kbd></td><td>選択した行をコメントにする・戻す</td></tr>
+<tr><td><kbd>⌘N</kbd></td><td>新しい論文</td></tr>
+<tr><td><kbd>⇧⌘O</kbd></td><td>論文の一覧に戻る</td></tr>
+<tr><td><kbd>⌃⌘S</kbd></td><td>サイドバーを隠す・出す</td></tr>
+</table></div>
+<footer>架空の人名と数字を使っています。写真の画面は、11章だけがRonri 0.8.0、ほかは0.6.0のものです。</footer>
+</main>
+</div>
+<script>
+for (const pre of document.querySelectorAll('.block pre code[id]')) {
+  const b = document.createElement('button'); b.textContent = 'コピー';
+  b.onclick = async () => {
+    const t = pre.textContent;
+    try { await navigator.clipboard.writeText(t); }
+    catch { const a = document.createElement('textarea'); a.value = t; a.style.cssText = 'position:fixed;opacity:0'; document.body.append(a); a.select(); document.execCommand('copy'); a.remove(); }
+    b.textContent = 'コピーしました'; setTimeout(() => b.textContent = 'コピー', 1600);
+  };
+  pre.closest('.block').append(b);
+}
+const links = [...document.querySelectorAll('nav a')], heads = links.map(a => document.querySelector(a.getAttribute('href')));
+const here = () => { const i = Math.max(0, heads.findLastIndex(h => h.getBoundingClientRect().top < 160)); links.forEach((a, k) => k === i ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current')); };
+addEventListener('scroll', here, {passive: true}); here();
+</script>
+</body>
+</html>
