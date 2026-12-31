@@ -29,20 +29,21 @@ jobs:
       - name: The licence texts are those of this app
         run: python tools\licences.py --check
         working-directory: ronri-app
-      - run: cargo build --release --locked
+      - run: |
+          cargo build --release --locked
+          mkdir out
+          Copy-Item target\release\Ronri.exe, licences.txt out
         working-directory: ronri-app
       # Anybody who is signed in to GitHub can download it. The licence texts of what it is made of are in it, and beside it.
       - uses: actions/upload-artifact@v5
         with:
           name: Ronri-Windows
-          path: |
-            ronri-app/target/release/Ronri.exe
-            ronri-app/licences.txt
+          path: ronri-app/out
           if-no-files-found: error
           retention-days: 14
   test:
     runs-on: windows-latest
-    timeout-minutes: 25
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
       - run: rustup toolchain install 1.94.0 --profile minimal --no-self-update
@@ -60,10 +61,15 @@ jobs:
         working-directory: ronri-app
       - name: MiKTeX
         id: tex
-        timeout-minutes: 10
+        timeout-minutes: 14
         run: |
-          choco install miktex --no-progress -y | Select-Object -Last 5
           $bin = "C:\Program Files\MiKTeX\miktex\bin\x64"
+          # the servers it comes from do not always answer
+          foreach ($i in 1..3) {
+            choco install miktex --no-progress -y --force | Select-Object -Last 5
+            if (Test-Path "$bin\pdflatex.exe") { break }
+            Start-Sleep 20
+          }
           if (-not (Test-Path "$bin\pdflatex.exe")) { Get-ChildItem -Recurse -Filter pdflatex.exe "C:\Program Files", "$env:LOCALAPPDATA\Programs" -ErrorAction SilentlyContinue | Select-Object FullName; exit 1 }
           echo $bin >> $env:GITHUB_PATH
           & "$bin\initexmf.exe" --admin --set-config-value=[MPM]AutoInstall=1
