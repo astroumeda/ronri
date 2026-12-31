@@ -7,6 +7,8 @@ name = "ronri"
 version = "0.10.2"
 description = "Write a LaTeX paper as a program, and check its argument"
 requires-python = ">=3.9"
+license = {text = "MIT"}
+authors = [{name = "H. Umeda"}]
 
 [project.scripts]
 ronri = "ronri.cli:main"

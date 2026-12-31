@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ronri: a paper you can run</title>
+<meta name="description" content="Write down in your LaTeX paper what supports what, and run it like a program. Ronri runs your analysis, compares the numbers, and shows which conclusions still stand. Open source.">
+<link rel="icon" href="icon.png"><link rel="stylesheet" href="site.css"><link rel="alternate" hreflang="ja" href="ja/">
+</head>
+<body>
+<div class="home">
+<nav class="top" aria-label="Ronri"><b><img src="icon.png" alt="">Ronri</b><a href="tutorial/">Tutorial</a><a href="guide/">Notation</a><a href="https://github.com/astroumeda/ronri">GitHub</a><a href="ja/" lang="ja">日本語</a></nav>
+<main>
+<h1>A paper you can run</h1>
+<p class="lead">You write down in your LaTeX file what supports what. Then you run the paper like a program: Ronri runs your analysis, compares the numbers, and shows which conclusions still stand.</p>
+<p class="go"><a href="try/">Try it in your browser</a><a href="#install">Install</a></p>
+<p class="small">Nothing to install and no account. Your papers stay in your browser and are not uploaded. Click <b>Add Examples</b>, open <b>sleep-broken</b>, and choose <b>Problems</b>. To run analysis scripts, <a href="#install">install Ronri</a>.</p>
+<figure id="film"><video src="film.mp4" poster="film.jpg" width="1920" height="1080" controls playsinline preload="none" aria-label="The film of Ronri. White words on black: Code compiles. Math is proven. But arguments? We just trust them. Until now. Then the editor: write it in LaTeX, see the argument, press run, change one number, and Ronri catches it. It ends with: Don’t just write your paper. Run it."></video><figcaption>Ronri in one minute, with music and no speech.</figcaption></figure>
+
+<h2>What happens when you run it</h2>
+<ol>
+<li><b>Your analysis runs.</b> Ronri starts the scripts that the paper names, in Python, R, Julia and other languages.</li>
+<li><b>The numbers are compared.</b> Every number you tied to a result has to match it, in the text and in the tables.</li>
+<li><b>The argument is followed.</b> Ronri goes from the data to the claims, and from the claims to the conclusions, and reports where the chain breaks.</li>
+</ol>
+
+<h2>An example: the data change</h2>
+<p>A paper says that people who lost a night of sleep remembered fewer words. Its source names the script, and says what supports the claim <code>C1</code> and the conclusion <code>K1</code>:</p>
+<pre><code>\begin{claim}[test={stats["p", "Recall"] &lt; 0.05}]{C1}
+Sleep loss lowered recall …
+\end{claim}
+
+\begin{logic}
+  code stats = run("sleep.py", reads="sleep.csv")
+  tab:recall, fig:recall -&gt;[A1] C1 when stats["difference"] &gt; 5
+  C1, G1 -&gt;[A2] K1
+\end{logic}</code></pre>
+<p>Now suppose that you find a mistake in the data, and correct it. The difference shrinks from 6.6 words to 1.6. You run the paper again. This is part of what Ronri reports:</p>
+<pre><code>running stats: python3 sleep.py
+
+error[value]: the text says 6.6, but stats["difference"] is 1.6
+error[false]: C1 (Sleep loss lowered recall…) is false: 0.0885823 &lt; 0.05
+       = affects K1
+error[value]: the text says 0.0002, but stats["p","Recall"] is 0.0885823
+error[condition]: the condition for C1 is false: 1.6 &gt; 5</code></pre>
+<p>Two numbers in the text are out of date. More important, the claim no longer holds, and the conclusion of the paper rested on it. You learn this now, and not from a referee.</p>
+
+<h2>What you can do with it</h2>
+<ul>
+<li><b>Tie claims to results.</b> A claim can hold only if a result says so, for example if p is below 0.05.</li>
+<li><b>Keep the numbers right.</b> Ronri also checks units, percentages, and whether a p value follows from its test.</li>
+<li><b>Find gaps in the argument.</b> It reports missing support, assumptions you did not mention, and objections you did not answer.</li>
+<li><b>See the argument.</b> A map shows what each conclusion rests on.</li>
+<li><b>Reuse an argument.</b> Write a pattern such as a controlled experiment once, as a function, and use it again.</li>
+<li><b>Revise safely.</b> After a co-author or an AI has changed the text, you see which conclusions became weaker or need more assumptions.</li>
+</ul>
+
+<h2>Why now</h2>
+<p>AI can write a convincing paragraph about anything. Good prose therefore no longer shows that the reasoning behind it is sound. When AI writes code, a compiler and tests can catch its mistakes. A paper has almost nothing like them.</p>
+<p>Ronri is meant to fill that gap. The text can be rewritten as often as you like, by anyone. The argument stays written down, and can be tested each time. The check itself uses no AI, and gives the same answer for the same paper and results.</p>
+
+<h2>Problems it finds</h2>
+<figure class="near"><img loading="lazy" src="problems.jpg" width="1280" height="800" alt="The editor with a paper that is broken on purpose. On the right, a list of problems, such as a number that differs from the table, each with a button that repairs it."><figcaption>An example that is broken on purpose. Many problems can be repaired with one click.</figcaption></figure>
+<dl class="finds">
+<div><dt>A number that differs from its table or script</dt><dd>the text says 12.1, but tab:recall["Deprived","Recall"] is 11.2</dd></div>
+<div><dt>A conclusion stronger than its support</dt><dd>K1 is declared strict, but the argument only reaches conjecture</dd></div>
+<div><dt>An assumption that the paper does not mention</dt><dd>K1 depends on A1 (…) without saying so</dd></div>
+<div><dt>An argument that goes round in a circle</dt><dd>the argument is circular: C2 -&gt; C3 -&gt; C2</dd></div>
+<div><dt>A p value that does not follow from its test</dt><dd>t(38) = 1.32 gives p = .195, but the text says p = .32</dd></div>
+</dl>
+
+<h2>How you write it</h2>
+<p>You give names to the statements in your <code>.tex</code> file. It stays an ordinary LaTeX paper, and the marks do not change the typeset page.</p>
+<pre><code>\begin{claim}{C1}
+Sleep loss lowered recall to \val{tab:recall["Deprived","Recall"]}{11.2} words.
+\end{claim}
+
+\begin{logic}
+  tab:recall -&gt;[A1] C1     % the table supports C1, if assumption A1 holds
+  C1 ~&gt; K1                 % C1 only suggests the conclusion K1
+\end{logic}</code></pre>
+<p>You can start small. Without any marks, Ronri already checks statistics such as p values. With <code>\val</code> alone, it checks your numbers.</p>
+
+<h2 id="install">Install</h2>
+<p>To run your analysis scripts and make the PDF as well, install Ronri on your computer. It needs Python 3.9 or later, and a TeX distribution for the PDF.</p>
+<pre><code>pip install "git+https://github.com/astroumeda/ronri.git@v0.10.2#subdirectory=ronri"
+ronri check paper.tex      # check the numbers and the argument
+ronri test paper.tex       # run the analysis as well
+ronri studio folder        # open the editor</code></pre>
+
+<h2>Learn more</h2>
+<ul>
+<li><a href="tutorial/">Tutorial</a>: write one short paper from start to finish, with pictures</li>
+<li><a href="guide/">Notation</a>: every mark and what it means</li>
+<li><a href="https://github.com/astroumeda/ronri/blob/main/ronri/README.md">All features</a>, on GitHub</li>
+</ul>
+
+<h2>What it cannot tell you</h2>
+<p>Ronri checks the form of an argument, not whether it is true. Whether the data are sound, or a cited paper says what you cite it for, remains for you and your referees to judge.</p>
+<p>It is an early version. Tables in the <code>deluxetable</code> of AASTeX are not read yet. If something is unclear or goes wrong, please <a href="https://github.com/astroumeda/ronri/issues">open an issue</a>.</p>
+</main>
+<footer>Ronri is open source under the <a href="https://github.com/astroumeda/ronri/blob/main/LICENSE">MIT licence</a>. © 2026 H. Umeda</footer>
+</div>
+</body>
+</html>

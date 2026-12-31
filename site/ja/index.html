@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ronri: 実行できる論文</title>
+<meta name="description" content="それぞれの主張を何が支えているかをLaTeX論文の中に書き、プログラムのように実行できます。Ronriは解析を動かし、数値を照合し、どの結論がまだ成り立つかを示します。オープンソースです。">
+<link rel="icon" href="../icon.png"><link rel="stylesheet" href="../site.css"><link rel="alternate" hreflang="en" href="../">
+</head>
+<body>
+<div class="home">
+<nav class="top" aria-label="Ronri"><b><img src="../icon.png" alt="">Ronri</b><a href="../tutorial/ja/">チュートリアル</a><a href="../guide/">記法（英語）</a><a href="https://github.com/astroumeda/ronri">GitHub</a><a href="../" lang="en">English</a></nav>
+<main>
+<h1><span>実行できる論文</span></h1>
+<p class="lead">それぞれの主張を何が支えているかを、LaTeXの中に書きます。すると、論文をプログラムのように実行できます。Ronriが解析を動かし、数値を照合し、どの結論がまだ成り立つかを示します。</p>
+<p class="go"><a href="../try/">ブラウザで試す</a><a href="#install">インストール</a></p>
+<p class="small">インストールも登録も不要です。論文はブラウザの中だけに保存され、送信されません。<b>Add Examples</b>を押して<b>sleep-broken</b>を開き、<b>Problems</b>を選んでみてください（画面は英語です）。解析プログラムを動かすには、<a href="#install">インストール</a>が必要です。</p>
+<figure id="film"><video src="../film.mp4" poster="../film.jpg" width="1920" height="1080" controls playsinline preload="none" aria-label="Ronriの紹介動画（英語）。「コードはコンパイルされる。数学は証明される。では論証は？　ただ信じるだけ。今までは。」という文字に続き、LaTeXで書き、論理を図で見て、実行し、数値を1つ変えるとRonriが誤りを見つける様子を映す。最後の言葉は「論文は、書くだけでなく、実行しよう」。"></video><figcaption>1分で分かるRonri。音楽付きで、文字は英語です。ナレーションはありません。</figcaption></figure>
+
+<h2>実行すると、何が起きるか</h2>
+<ol>
+<li><b>解析が動きます。</b>論文の中で指定したプログラムを実行します。Python、R、Juliaなどが使えます。</li>
+<li><b>数値が照合されます。</b>解析結果と結び付けた数値が、本文でも表でも合っているかを調べます。</li>
+<li><b>論理がたどられます。</b>データから主張へ、主張から結論へと順にたどり、つながりが切れた所を知らせます。</li>
+</ol>
+
+<h2>例: データが変わったとき</h2>
+<p>「一晩眠らなかった人は、思い出せる単語が減った」という論文があるとします。LaTeXの中には、使うプログラムと、主張<code>C1</code>と結論<code>K1</code>を何が支えるかが書いてあります。</p>
+<pre><code>\begin{claim}[test={stats["p", "Recall"] &lt; 0.05}]{C1}
+Sleep loss lowered recall …
+\end{claim}
+
+\begin{logic}
+  code stats = run("sleep.py", reads="sleep.csv")
+  tab:recall, fig:recall -&gt;[A1] C1 when stats["difference"] &gt; 5
+  C1, G1 -&gt;[A2] K1
+\end{logic}</code></pre>
+<p>ここで、データの間違いに気づいて直したとします。単語数の差は、6.6から1.6に縮まりました。もう一度実行すると、Ronriは次のように知らせます（一部）。</p>
+<pre><code lang="en">running stats: python3 sleep.py
+
+error[value]: the text says 6.6, but stats["difference"] is 1.6
+error[false]: C1 (Sleep loss lowered recall…) is false: 0.0885823 &lt; 0.05
+       = affects K1
+error[value]: the text says 0.0002, but stats["p","Recall"] is 0.0885823
+error[condition]: the condition for C1 is false: 1.6 &gt; 5</code></pre>
+<p>本文の数値が2つ、古くなっています。もっと大事なのは、主張<code>C1</code>が成り立たなくなり、それに支えられていた結論<code>K1</code>にも影響することです。査読で指摘される前に、自分で気づけます。</p>
+
+<h2>できること</h2>
+<ul>
+<li><b>主張を解析結果に結び付ける。</b>「p値が0.05未満なら、この主張が成り立つ」のように書けます。</li>
+<li><b>数値を正しく保つ。</b>単位や割合、p値が検定の結果と合うかも調べます。</li>
+<li><b>論理の穴を見つける。</b>足りない根拠、書き忘れた仮定、答えていない反論を知らせます。</li>
+<li><b>論理を見る。</b>それぞれの結論が何に支えられているかを、図で示します。</li>
+<li><b>論証を使い回す。</b>対照実験などの型を、関数として一度書けば、何度でも使えます。</li>
+<li><b>安心して直す。</b>共著者やAIが文章を直した後、弱くなった結論や、増えた仮定が分かります。</li>
+</ul>
+
+<h2>なぜ今、必要なのか</h2>
+<p>AIは、どんなことでももっともらしく書けるようになりました。そのため、文章がうまいだけでは、論理が正しいとは分かりません。AIが書いたプログラムの間違いは、コンパイラやテストで見つけられます。しかし論文には、それに当たるものがほとんどありません。</p>
+<p>Ronriは、そこを埋めるための道具です。文章は、誰が何度書き直しても構いません。論理は書き残されているので、そのたびに確かめられます。検査そのものにAIは使わず、同じ論文と解析結果には、いつも同じ答えを返します。</p>
+
+<h2>見つかる問題の例</h2>
+<figure class="near"><img loading="lazy" src="../problems.jpg" width="1280" height="800" alt="わざと間違えた論文を開いた編集画面。右に、表と違う数値などの問題が、直すボタンとともに並んでいる。"><figcaption>わざと間違えた例です。多くの問題は、ボタン1つで直せます。</figcaption></figure>
+<dl class="finds">
+<div><dt>表やプログラムの結果と違う数値</dt><dd lang="en">the text says 12.1, but tab:recall["Deprived","Recall"] is 11.2</dd></div>
+<div><dt>根拠よりも強い結論</dt><dd lang="en">K1 is declared strict, but the argument only reaches conjecture</dd></div>
+<div><dt>論文に書かれていない仮定</dt><dd lang="en">K1 depends on A1 (…) without saying so</dd></div>
+<div><dt>循環している論証</dt><dd lang="en">the argument is circular: C2 -&gt; C3 -&gt; C2</dd></div>
+<div><dt>検定の結果と合わないp値</dt><dd lang="en">t(38) = 1.32 gives p = .195, but the text says p = .32</dd></div>
+</dl>
+
+<h2>書き方</h2>
+<p><code>.tex</code>ファイルの中で、主張や仮定に名前を付けます。普通のLaTeX論文のままで、印を付けても組版の結果は変わりません。</p>
+<pre><code>\begin{claim}{C1}
+Sleep loss lowered recall to \val{tab:recall["Deprived","Recall"]}{11.2} words.
+\end{claim}
+
+\begin{logic}
+  tab:recall -&gt;[A1] C1     % 仮定A1のもとで、表がC1を支える
+  C1 ~&gt; K1                 % C1は結論K1を示唆するだけ
+\end{logic}</code></pre>
+<p>少しずつ始められます。印がなくてもp値などの統計を調べ、<code>\val</code>だけを付ければ本文の数値を照合します。</p>
+
+<h2 id="install">インストール</h2>
+<p>解析プログラムの実行やPDFの作成もするときは、手元のコンピューターに入れてください。Python 3.9以降が必要です。PDFの作成にはTeXも必要です。</p>
+<pre><code>pip install "git+https://github.com/astroumeda/ronri.git@v0.10.2#subdirectory=ronri"
+ronri check paper.tex      # 数値と論理を調べる
+ronri test paper.tex       # 解析も実行して調べる
+ronri studio folder        # 編集画面を開く</code></pre>
+
+<h2>詳しく知る</h2>
+<ul>
+<li><a href="../tutorial/ja/">チュートリアル</a>: 短い論文を1本、最初から最後まで書きます（画像付き。英語版より少し前の内容です）</li>
+<li><a href="../guide/">記法の一覧</a>（英語）</li>
+<li><a href="https://github.com/astroumeda/ronri/blob/main/ronri/README.md">全機能の説明</a>（英語、GitHub）</li>
+</ul>
+
+<h2>分からないこと</h2>
+<p>Ronriが調べるのは論証の形で、内容が正しいかどうかではありません。データが確かか、引用した論文が本当にそう述べているかは、著者と査読者が判断することです。</p>
+<p>まだ初期の版です。AASTeXの<code>deluxetable</code>で書いた表は、まだ読めません。分かりにくい所や不具合があれば、<a href="https://github.com/astroumeda/ronri/issues">GitHubのIssue</a>で教えてください。日本語でも構いません。</p>
+</main>
+<footer>Ronriは<a href="https://github.com/astroumeda/ronri/blob/main/LICENSE">MITライセンス</a>のオープンソースです。© 2026 H. Umeda</footer>
+</div>
+</body>
+</html>

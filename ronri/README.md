@@ -117,7 +117,7 @@ Every statement is true, false or undecided, and the paper records on whose word
 |---|---|---|
 | ✓ computed | a program or a table decides it | `\begin{claim}[test={stats["p"] < 0.05}]{C1}` |
 | ✓ cited | a source is named for it | `[cite=rasch2013]` |
-| ✓ judged | a named person decided | `[judged=true, by={N. Umeda}, why={...}]` |
+| ✓ judged | a named person decided | `[judged=true, by={H. Umeda}, why={...}]` |
 | ✓ derived | it follows from true statements by the arrows of the paper | `C1, G1 -> K1` |
 | ○ assumed, given, observed | taken as true; nothing here has checked it | no option |
 | ✗ | a test or a person says it is false | |
