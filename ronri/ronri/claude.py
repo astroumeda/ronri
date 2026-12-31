@@ -75,8 +75,9 @@ def find_cli() -> Optional[str]:
 class Job:
     """One run of the claude command. It gets no tools and returns only text."""
 
-    def __init__(self, cli: str, prompt: str, system: str = "", schema: Optional[dict] = None):
-        self.state, self.error, self.reply, self.stopped, self.markup = "running", "", None, False, schema is not None
+    def __init__(self, cli: str, prompt: str, system: str = "", schema: Optional[dict] = None, what: str = ""):
+        """what is empty for a revision, suggestion for marking a paper up, or story."""
+        self.state, self.error, self.reply, self.stopped, self.what = "running", "", None, False, what
         env = {k: v for k, v in os.environ.items() if not k.startswith(("CLAUDECODE", "CLAUDE_CODE_"))}
         self.dir = tempfile.TemporaryDirectory(prefix="ronri-")
         self.proc = subprocess.Popen(
@@ -95,9 +96,9 @@ class Job:
             got = data.get("structured_output")
             if self.stopped:
                 self.state = "stopped"
-            elif self.markup and isinstance(got, dict) and isinstance(got.get("items"), list) and not data.get("is_error"):
+            elif self.what and isinstance(got, dict) and isinstance(got.get("beats" if self.what == "story" else "items"), list) and not data.get("is_error"):
                 self.reply, self.state = got, "done"
-            elif not self.markup and isinstance(got, dict) and isinstance(got.get("text"), str) and not data.get("is_error"):
+            elif not self.what and isinstance(got, dict) and isinstance(got.get("text"), str) and not data.get("is_error"):
                 self.reply = dict(summary=str(got.get("summary", "")), text=got["text"])
                 self.state = "done"
             else:

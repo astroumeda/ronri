@@ -41,7 +41,26 @@ def check(r):
         "why": [[i, g, short(rule), src] for (i, g), (rule, src) in r.why.items()],
         "text": [r.rests(i) for i in r.nodes],
         "overview": r.overview(),
-    })
+    }) + [[k, v] for k, v in more(r).items()]
+
+
+def more(r):
+    """The story, the numbers, the map with less on it, and what falls with a statement."""
+    from ronri import digits, levels, story, whatif
+
+    def said(f, *a):
+        try:
+            return f(r, *a)
+        except ValueError as e:
+            return str(e)
+    ids = list(r.nodes)
+    small, few = len(ids) <= 40, list(dict.fromkeys(ids[k] for k in (0, len(ids) // 2, len(ids) - 1))) if ids else []
+    maps = [said(levels.chart, k, ids[::3] + ["§0", "§1", "§4"]) for k in (1, 2, 3)]
+    return {
+        "story": story.as_data(r, lambda i: i), "numbers": digits.listing(r),
+        "levels": maps, "boxes": [list(m["boxes"]) for m in maps if isinstance(m, dict)],
+        "aside": [said(whatif.aside, x) for x in few] if small else [], "aside_all": whatif.all_aside(r) if small else [],
+    }
 
 
 def files(path, most=100_000):

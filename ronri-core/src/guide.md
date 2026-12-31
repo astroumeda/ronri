@@ -204,6 +204,49 @@ No errors means that the form of the argument is in order, no more. The result t
 
 Sections are ordinary `\section`s. Questions belong in the introduction, conclusions in the discussion or conclusion, and a claim should come after what it relies on.
 
+## Numbers that are tied to nothing
+
+`\val{expression}{17.8}` ties a printed number to a result. Two other forms say what a number is instead: `\val{}{24}` is no computed result (a definition, a setting of the study), and `\val{cite=rasch2013}{12}` is taken from a source. They print only the number.
+
+The app lists every number that has none of these, the abstract and the conclusion first. The list is no list of errors. Years, numbers of sections and figures, and exponents are left out by themselves. A result with the same value is offered as a candidate, never tied by itself: only the author knows whether it is the same thing. When a run gives other results than the one before, the app lists what changed and where it occurs, and warns about an untied number that equals the old value. Numbers in words, in pictures and inside macros of the paper's own are not found.
+
+## The story
+
+A paper can hold its own story: the whole in one sentence, then in five to seven that a reader should remember. It stands in the source, before the abstract, and is not printed. A paper has at most one, and needs none.
+
+```latex
+\begin{story}[one={\states{K1}{Sleep loss lowers recall.}}]
+  \beat{Q1}{Does a night without sleep matter for memory?}
+  \beat{C1, C2}{Recall fell, and attention did not.}
+  \beat{not H2}{So tiredness alone does not explain it.}
+  \beat[why={The answer comes before the limits.}]{K1}{Sleep loss impairs consolidation.}
+  \aside{Methods}{Only how it was done.}
+\end{story}
+```
+
+`\beat{names}{sentence}` is a sentence and the statements it tells; `not H2` ties it to the exclusion of a hypothesis. `\aside{what}{reason}` names a section, a question or a conclusion that the story can do without. If the class has its own `story`, write `ronristory`. These are warnings:
+
+| what differs | what settles it |
+|---|---|
+| a sentence is tied to nothing | tie it, or `\beat[why={...}]{}{...}` |
+| a question or a conclusion is missing from the story | tell it, or `\aside{K2}{reason}` |
+| no sentence belongs to a section | tie one to a statement made there, or `\aside{Methods}{reason}`. Acknowledgements and references are left out by themselves |
+| the story has another order than the text | change one of them, or give the sentence a `why=` |
+| a sentence is worded more strongly than the statement it tells | weaken the wording |
+| a statement it tells has become false, undecided or weaker | rewrite the sentence, or repair the argument |
+
+What is settled with a reason stays listed with it. Ronri compares ties, order and strength, and nothing else. It cannot tell whether the story is a good one, or whether a sentence means what its statement says. "No difference was found" does not say that either.
+
+`agreed={Name}, on=, seen=, held=` record that a person agreed to exactly these sentences. The app writes them. Without them, or once a sentence, a tie or an aside has changed, the story counts as a draft. Its sentences are listed by `ronri check` too.
+
+## The map at four levels
+
+The map can show the paper in one sentence (with its questions and conclusions), the story, the claims, or everything. What a level leaves out is merged: an arrow through hidden boxes has the strength and the assumptions that the full calculation gives, with everything else that is needed on the way. An error, an undecided statement or an unanswered rebuttal in a hidden box is counted on the box or arrow that contains it. A paper without a story has the other three levels.
+
+## If something did not hold
+
+An assumption, a ground, a hypothesis or a source can be set aside to see which conclusions would become undecided or weaker (**Set Aside** in the app, `ronri whatif paper.tex A1`). Nothing in the text changes. Set aside means undecided, not false. The answer follows the arrows as they are written: a comma means that both premises are needed, and separate lines are separate ways.
+
 ## What is not printed
 
 A paper decides how much to explain. Detail can stay in the source, and in the argument, without being printed:
@@ -223,6 +266,9 @@ Hidden parts are checked like all others. `\usepackage[full]{ronri}`, or *Show h
 - Do not invent observations, numbers or references. If something is missing, write `... -> C1` or say so in the summary.
 - Never write, change or keep alive a `judged=` in the name of a person: only that person can judge. Suggest it in the summary instead.
 - Do not tie the title to a statement, or change what it is tied to, without saying so in the summary: what the paper is about is for the author to decide.
+- The story belongs to the author. If a revision makes a sentence of it untrue, too strong or out of order, do not quietly adapt the story, and do not bend the text to fit it. Leave both, say in the summary where they differ, and ask which of the two should change. The same holds for its ties, `why=` and `\aside`: change them only if you were asked to, and say so.
+- Never write, change or keep alive an `agreed=`. Only a person can agree to a story.
+- Do not add `\val{}{...}` to make a number leave the list, and do not tie a number to a result only because the values are the same. Say in the summary which numbers you think belong to which results.
 - You cannot run programs. Do not state what one would report; use the results you were given, and leave a changed test undecided.
 - Do not loosen a `test`, `when` or `assert` to make an error disappear.
 - Do not change or invent a unit to make an error disappear. If you do not know what a program reports in, say so in the summary.

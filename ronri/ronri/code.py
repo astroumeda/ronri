@@ -278,6 +278,21 @@ def differences(a: Any, b: Any, at: str = "") -> List[str]:
     return [] if a == b or a != a and b != b or isinstance(a, list) and len(str(a)) > 200 else [f"{at}{b}, before {a}".strip()]
 
 
+def remember(old: dict, new: dict) -> dict:
+    """What was reported before stays beside the new results until the author has gone through the changes."""
+    if not old.get("ok") and not old.get("before"):
+        return new
+    was = old.get("before") or {k: old.get(k) for k in ("values", "grid", "time")}
+    return new if new.get("ok") and (was.get("values"), was.get("grid")) == (new.get("values"), new.get("grid")) else {**new, "before": was}
+
+
+def forget(path: str) -> None:
+    """The author has gone through what changed."""
+    records = load(path)
+    if any("before" in r for r in records.values()):
+        save(path, {k: {x: v for x, v in r.items() if x != "before"} for k, r in records.items()})
+
+
 class Session:
     """One pass over the programs of a paper. It can be stopped from another thread."""
 
@@ -368,7 +383,7 @@ class Session:
                 got = self.one(p, folder, records.get(p.id, {}))
                 if self.stopped:
                     break
-                records[p.id] = got
+                records[p.id] = remember(records.get(p.id, {}), got)
                 save(paper.path, {k: v for k, v in records.items() if k in paper.programs})
         finally:
             self.now, self.proc = "", None

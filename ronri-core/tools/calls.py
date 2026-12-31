@@ -40,6 +40,17 @@ def edit(r, v):
     attrs = lambda: r.choice([lambda: {"answers": some(1)}, lambda: {"under": some(3)}, lambda: {"cite": ["smith2020", "lee99"][:r.randrange(3)]}, lambda: {"concede": r.choice([["yes"], []])}, lambda: {"source": some(2)},
                               lambda: {"judged": ["true"], "by": ["A. Author"], "why": ["50% sure, see [2]"], "on": ["2026-01-02"]}, lambda: {"test": ['stats["p"] < 0.05']}, lambda: {"short": ["Sleep, briefly"]}, lambda: {"negates": some(1)}, lambda: {"nonsense": ["x"]}])()
     state = lambda: r.choice([dict(op="state", id=pick()), dict(op="state", id=pick(), text=prose() or "x")] + [dict(op="state", id=pick(), start=x["start"], end=x["end"]) for x in v["loose"][:4]])
+    tale = v.get("story") or {}
+    beats, ties = len(tale.get("beats", [])), lambda: r.choice([some(1), some(3), [], ["not " + pick()], ["Z9"]])
+    told = lambda: r.choice([prose(), prose(), "Costs & 5% of it #1", "It is $5 & $6$", "a } b", "\\section{x}", "It \\val{}{24} \\% is."])
+    if r.random() < (.45 if tale else .06):
+        return [r.choice([
+            lambda: dict(op="story_new", one=r.choice([None, dict(text=told(), ties=ties())]), beats=[dict(text=told(), ties=ties(), **r.choice([{}, {"why": told()}])) for _ in range(r.randrange(5))], asides=r.choice([[], [dict(what="Methods", reason=told())]])),
+            lambda: dict(op="story_new", one=dict(text="Sleep matters.", ties=some(1)), beats=[dict(text="A sentence.", ties=some(1)) for _ in range(r.randrange(1, 6))], asides=[]),
+            lambda: dict(op="story_set", n=r.randrange(0, beats + 2), text=told()), lambda: dict(op="story_set", n=r.randrange(0, beats + 1), ties=ties()), lambda: dict(op="story_set", n=r.randrange(1, beats + 2), why=told()),
+            lambda: dict(op="story_add", ties=ties()), lambda: dict(op="story_add", ties=ties(), text=told()), lambda: dict(op="story_drop", n=r.randrange(0, beats + 2)), lambda: dict(op="story_aside", what=r.choice(["Methods", "methods", pick(), "a { b"]), reason=told()),
+            lambda: dict(op="story_agree", by=r.choice(["A. B.", " Me  Too ", "{x}"]), on="2026-01-02", seen=tale.get("seen", ""), held=tale.get("held", "")), lambda: dict(op="story_agree", by="A. B.", on="2026-01-02", seen=tale.get("seen", ""), held=tale.get("held", "")), lambda: dict(op="story_agree"),
+        ])()]
     n = len(v["text"])
     a = r.randrange(n + 1)
     return [r.choice([
@@ -58,6 +69,10 @@ def edit(r, v):
         lambda: dict(op="replace", start=a, end=min(n, a + r.randrange(30)), text=prose()), state, state])()]
 
 
+def some_ids(r, v):
+    return [r.choice([*v["nodes"], "not H1", "Z9"]) for _ in range(r.randrange(3))]
+
+
 def rewrite(r, t):
     """Another text, as an author or an assistant may send it back."""
     ls = t.split("\n")
@@ -70,7 +85,7 @@ def rewrite(r, t):
 
 def play(job):
     """All requests for one paper, with the answers."""
-    from ronri import adopt, claude, edit as E, github, library, run
+    from ronri import adopt, claude, edit as E, github, library, run, story
     paper, seed, big = job
     r = random.Random(seed)
     root = os.path.realpath(tempfile.mkdtemp(prefix="calls-"))
@@ -90,20 +105,20 @@ def play(job):
                 f.write(x)
         a = app(root, clock)
 
-        def call(what, **body):
+        def call(what, /, **body):
             k = len(steps)
             clock.update(now=f"2026-01-02T03:{k // 60:02}:{k % 60:02}", rand=f"{r.randrange(16 ** 8):08x}")
             step = dict(call=what, body=body, **clock)
             try:
                 out = json.loads(json.dumps(getattr(a, "do_" + what)(**body)))
-            except (library.LibraryError, E.EditError, adopt.AdoptError, github.GitError, run.RunError) as e:
+            except (library.LibraryError, E.EditError, adopt.AdoptError, story.StoryError, github.GitError, run.RunError) as e:
                 steps.append(dict(step, error=str(e)))
                 return None
             except Exception as e:
                 steps.append(dict(step, crash=repr(e)))
                 return None
             slim = VIEW <= set(out) and what not in ("open", "new", "convert")
-            steps.append(dict(step, out={k: v for k, v in out.items() if k in ("text", "focus", "errors", "warnings", "title")} if slim else out, slim=slim))
+            steps.append(dict(step, out={k: v for k, v in out.items() if k in ("text", "focus", "errors", "warnings", "title", "story", "changed")} if slim else out, slim=slim))
             return out
         v = call("open", name=name)
         if v is None:
@@ -122,6 +137,23 @@ def play(job):
                 if got and len(got["text"]) < 60000:
                     now = got if r.random() < .6 else v
             new = now["text"]
+            for t2, v2 in ((new, now), (t, v)):
+                call("numbers", name=name, text=t2)
+                call("aside_all", name=name, text=t2) if len(v2["nodes"]) < 30 else None
+                sources = [k for x in v2["nodes"].values() for k in x["attrs"].get("cite", [])]
+                call("aside", name=name, text=t2, what=r.choice(list(v2["nodes"]) + sources + ["Z9"]))
+                for k in (1, 2, 3, 5):
+                    call("level", name=name, text=t2, level=k, open=[i for i in [*v2["nodes"], "§0", "§1", "§2"] if r.random() < .3])
+                call("story", name=name, text=t2)
+                call("story_ask", name=name, text=t2, how="copy")
+            draft = dict(one=dict(text="It is so.", ties=some_ids(r, now)), beats=[dict(text=r.choice(["This is 5% of it.", "", "a { b", "それは\nこうだ。"]), ties=some_ids(r, now)) for _ in range(5)], asides=[dict(what=r.choice(["Methods", "Results", *now["nodes"]]), reason="No need.")])
+            call("story_paste", name=name, reply=r.choice(["Here it is:\n```json\n{}\n```\nDone.", "{}", "Well {}"]).replace("{}", json.dumps(draft, ensure_ascii=False, indent=1)))
+            call("poll", name=name)
+            call("story", name=name, text=new)
+            call("story_paste", name=name, reply=r.choice(["nothing", "{\"items\": []}", "{x"]))
+            if r.random() < .5:
+                call("story_drop", name=name)
+            call("numbers_seen", name=name, text=new)
             call("save_version", name=name, text=new, label=r.choice(["", " first ", "図"]))
             call("save", name=name, text=new, base=r.choice([base, base, base, "0" * 16, "force"]))
             call("poll", name=name)

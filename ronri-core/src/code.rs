@@ -200,6 +200,30 @@ pub fn store(path: &str) -> String {
 pub fn load(path: &str, disk: &dyn Disk) -> Json {
     disk.read(&store(path)).and_then(|b| String::from_utf8(b).ok()).and_then(|s| Json::read(&s)).unwrap_or(Json::Null)
 }
+/// What was reported before stays beside the new results until the author has gone through the changes.
+pub fn remember(old: &Json, new: Json) -> Json {
+    let before = old.get("before");
+    if old.get("ok").empty() && before.empty() {
+        return new;
+    }
+    let was = if before.empty() { obj! {"values": old.get("values").clone(), "grid": old.get("grid").clone(), "time": old.get("time").clone()} } else { before.clone() };
+    let same = |k: &str| crate::digits::alike(was.get(k), new.get(k));
+    if !new.get("ok").empty() && same("values") && same("grid") {
+        return new;
+    }
+    let Json::Obj(mut all) = new else { return new };
+    all.push(("before".into(), was));
+    Json::Obj(all)
+}
+/// The records without it, if any has it: the author has gone through what changed.
+pub fn forget(path: &str, disk: &dyn Disk) -> Option<Json> {
+    let Json::Obj(records) = load(path, disk) else { return None };
+    if records.iter().all(|r| *r.1.get("before") == Json::Null) {
+        return None;
+    }
+    let less = |r: Json| if let Json::Obj(x) = r { Json::Obj(x.into_iter().filter(|x| x.0 != "before").collect()) } else { r };
+    Some(Json::Obj(records.into_iter().map(|(k, r)| (k, less(r))).collect()))
+}
 /// The standing of every program in the paper.
 pub fn states(paper: &Paper, disk: &dyn Disk) -> Map<State> {
     let mut out = Map::new();

@@ -98,6 +98,21 @@ class Tutorial(unittest.TestCase):
         self.assertEqual(sorted(self.found()), ["condition", "false", "value"])
         self.assertEqual(self.look().truth["K1"].value, "unknown")
 
+    def test_the_story(self):
+        if "tale" not in self.block:
+            self.skipTest("the former tutorial does not have this section")
+        self.text = self.block["final"].replace("\\begin{abstract}", self.block["tale"] + "\n\n\\begin{abstract}") + "\n"
+        self.program(self.block["program"])
+        self.assertEqual(self.found(), [])
+        sound, r = self.text, self.look()
+        self.assertEqual((r.paper.story.agreed, [d for d in r.diags]), ("", []))
+        self.swap("Those who drank it finished sooner.", "This proves that coffee helps.")
+        self.assertEqual(self.found(), ["story"])
+        self.text = sound
+        got = self.app.do_aside(self.title + ".tex", self.text, "A1")
+        self.assertEqual({i for i, s in got["nodes"].items() if s == "undecided"}, {"C1", "K1"})
+        self.assertEqual(list(self.app.do_level(self.title + ".tex", self.text, 2, ["§2"])["boxes"]), ["§1", "§2", "C1", "§3"])
+
     def test_pictures_and_links(self):
         used = re.findall(r'src="([^"]+)"', self.page)
         self.assertEqual(sorted(used), sorted(f for f in os.listdir(self.folder) if f.endswith(".jpg")))

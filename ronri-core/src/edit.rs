@@ -6,9 +6,9 @@ use crate::model::*;
 use crate::parser::{arrow_line, id as an_id, parse, strip_comment, ATTRS, GROUNDS};
 use crate::parts::{Disk, BEGIN, END};
 use crate::re::{Re, M};
-use crate::tex::{env_of, mask, options, ours, refs};
+use crate::tex::{env_of, group, mask, options, ours, refs};
 use crate::text::*;
-use crate::{id, re};
+use crate::{id, re, story};
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
@@ -231,6 +231,12 @@ impl<'d> Editor<'d> {
                 Ok(None)
             }
             "state" => none(self.state(id, text(op, "text"), op.get("start").int().unwrap_or(-1), op.get("end").int().unwrap_or(-1))),
+            "story_new" => none(self.story_new(op.get("one"), op.get("beats").arr(), op.get("asides").arr())),
+            "story_set" => none(self.story_set(number(op, "n"), op.get("text").str(), some("ties"), op.get("why").str())),
+            "story_add" => none(self.story_add(&list("ties"), text(op, "text"))),
+            "story_drop" => none(self.story_drop(number(op, "n"))),
+            "story_aside" => none(self.story_aside(text(op, "what"), text(op, "reason"))),
+            "story_agree" => none(self.story_agree(text(op, "by"), text(op, "on"), text(op, "seen"), text(op, "held"))),
             x => Err(format!("unknown edit: {}", if x.is_empty() { "None" } else { x })),
         }
     }
@@ -468,6 +474,12 @@ impl<'d> Editor<'d> {
         out.extend(re!(r"\\(?:label|states|val)\s*\{([^}]*)\}").all(&clean, 0).iter().filter_map(|m| m.span(1)));
         out.extend(refs().all(&clean, 0).iter().filter_map(|m| m.span(1)));
         out.extend(p.nodes.values().filter(|n| ours(&n.env).is_some() && n.start >= 0).map(|n| (n.start as usize, n.inner.0 as usize)));
+        if let Some(s) = &p.story {
+            out.extend(s.beats.iter().map(|b| b.tied));
+            out.extend(s.asides.iter().filter(|a| p.nodes.has(&a.what)).map(|a| a.name));
+            out.extend(s.one.iter().flat_map(|o| story::tied().all(&self.t[o.start..o.end], 0).into_iter().filter_map(|x| x.span(1)).map(|x| (o.start + x.0, o.start + x.1))));
+            out.extend(s.opts.iter().flat_map(|o| story::pieces(&self.t[o.0..o.1]).into_iter().filter(|x| x.0 == "held").map(|x| (o.0 + x.2, o.0 + x.3))));
+        }
         out.sort();
         out.dedup();
         out
@@ -481,6 +493,7 @@ impl<'d> Editor<'d> {
         if self.paper().nodes.has(name) {
             return Err(format!("{name} is already in use"));
         }
+        let agreed = self.paper().story.as_ref().is_some_and(|s| story::status(&self.t, s) == "agreed");
         // quoted names of rows, columns and files stay
         let word = Re::new(&format!(r#""[^"\n]*"|\$[^$\n]*\$|(?<=\d)\[[^\]\n]*\]|(?<![\w:.\-\\]){}(?!\w|[:.\-]\w)"#, escape(id)), "");
         let swap = |t: &str| word.subf(t, |m| if m.s(0) == id { name.into() } else { m.s(0) });
@@ -504,6 +517,11 @@ impl<'d> Editor<'d> {
             }
         }
         self.paper = None;
+        if agreed {
+            // another name is no other sentence
+            let seen = self.paper().story.as_ref().map_or(String::new(), |s| story::seen(&self.t, s));
+            self.story_head(&[("seen", seen)])?;
+        }
         Ok(name.into())
     }
 
@@ -589,6 +607,7 @@ impl<'d> Editor<'d> {
             }
         }
         self.paper = None;
+        self.untie(id)?;
         for _ in 0..200 {
             // unwrap \states{id}{text}
             let Some(s) = self.paper().states.iter().find(|s| s.id == id).cloned() else { break };
@@ -599,6 +618,156 @@ impl<'d> Editor<'d> {
             self.splice(a, b, &inside);
         }
         Ok(())
+    }
+
+    // ---- the story ----
+    fn tale(&mut self) -> Done<Story> {
+        self.paper().story.clone().ok_or("the paper has no story yet".into())
+    }
+    fn beat(&mut self, n: i64) -> Done<Beat> {
+        let s = self.tale()?;
+        (n - 1).try_into().ok().and_then(|k: usize| s.beats.get(k).cloned()).ok_or(format!("the story has no sentence {n}"))
+    }
+    /// Set or clear options of the story, and keep the others as they are.
+    fn story_head(&mut self, new: &[(&str, String)]) -> Done<()> {
+        let s = self.tale()?;
+        let mut now = Options::new();
+        for (key, _, a, b) in s.opts.map_or(vec![], |o| story::pieces(&self.t[o.0..o.1])) {
+            now.set(key, self.part(s.opts.unwrap().0 + a, s.opts.unwrap().0 + b));
+        }
+        new.iter().for_each(|(k, v)| now.set(*k, v.clone()));
+        let (a, b) = s.opts.map_or((s.inner.0, s.inner.0), |o| (o.0 - 1, o.1 + 1));
+        self.splice(a, b, &story::head(&now));
+        Ok(())
+    }
+    /// A statement that is gone is told by no sentence. The sentences stay.
+    fn untie(&mut self, id: &str) -> Done<()> {
+        let Some(s) = self.paper().story.clone() else { return Ok(()) };
+        let kept = |x: &String| story::target(x).1 != id;
+        for a in s.asides.iter().rev().filter(|a| a.what == id) {
+            self.cut(a.start, a.end);
+        }
+        for k in (1..=s.beats.len() as i64).rev() {
+            let b = self.beat(k)?;
+            if !b.ties.iter().all(kept) {
+                self.splice(b.tied.0, b.tied.1, &b.ties.iter().filter(|x| kept(x)).cloned().collect::<Vec<_>>().join(", "));
+            }
+        }
+        let Some(one) = self.tale()?.one.filter(|o| !o.ties.iter().all(kept)) else { return Ok(()) };
+        let mut raw = self.t[one.start..one.end].to_vec();
+        for x in story::tied().all(&raw.clone(), 0).iter().rev() {
+            let Some(end) = group(&raw, x.end(), '{', '}') else { continue };
+            let left: Vec<String> = names(&x.s(1)).iter().map(|y| story::tie(y)).filter(kept).collect();
+            let new = if left.is_empty() { st(&raw[x.end() + 1..end - 1]) } else { format!("\\states{{{}}}{}", left.join(", "), st(&raw[x.end()..end])) };
+            raw.splice(x.start()..end, new.chars());
+        }
+        self.splice(one.start, one.end, &st(&raw));
+        Ok(())
+    }
+    /// Take something out, with its line if nothing else stands on it.
+    fn cut(&mut self, a: usize, b: usize) {
+        let blank = |t: &[char]| t.iter().all(|c| is_space(*c));
+        let i = self.t[..a].iter().rposition(|c| *c == '\n').map_or(0, |k| k + 1);
+        match find(&self.t, "\n", b) {
+            Some(j) if blank(&self.t[i..a]) && blank(&self.t[b..j]) => self.splice(i, j + 1, ""),
+            _ => self.splice(a, b, ""),
+        }
+    }
+    fn clean(&self, texts: &[&str]) -> Done<()> {
+        if texts.iter().all(|x| story::sound(x)) {
+            return Ok(());
+        }
+        Err("this text cannot stand in the story: its braces do not match, or it holds a command that does not belong there".into())
+    }
+    /// Write the story, or put another in its place. Nobody has agreed to it yet.
+    fn story_new(&mut self, one: &Json, beats: &[Json], asides: &[Json]) -> Done<()> {
+        self.clean(&[text(one, "text")])?;
+        beats.iter().try_for_each(|b| self.clean(&[text(b, "text"), text(b, "why")]))?;
+        asides.iter().try_for_each(|a| self.clean(&[text(a, "what"), text(a, "reason")]))?;
+        let p = self.paper();
+        let env = p.story.as_ref().map_or(if p.taken.contains("story") { "ronristory" } else { "story" }, |s| &s.env);
+        let block = story::written(one, beats, asides, env);
+        if let Some(s) = &p.story {
+            self.splice(s.start, s.end, &block);
+            return Ok(());
+        }
+        let clean = mask(&self.t);
+        let first = re!(r"\\begin\s*\{document\}").find(&clean, 0).map_or(0, |m| m.end());
+        let front = re!(r"\\begin\s*\{abstract\}|\\abstract(?![a-zA-Z])").all(&clean, 0).iter().map(|m| m.start()).find(|x| *x >= first);
+        let make = re!(r"\\maketitle(?![a-zA-Z])").find(&clean, 0).map(|m| m.end()).filter(|x| *x >= first);
+        self.insert_block(front.or(make).unwrap_or(first), &block);
+        Ok(())
+    }
+    /// Change one sentence, what it is tied to, or the reason beside it. 0 is the one sentence.
+    fn story_set(&mut self, n: i64, new: Option<&str>, ties: Option<Vec<String>>, why: Option<&str>) -> Done<()> {
+        self.clean(&[new.unwrap_or(""), why.unwrap_or("")])?;
+        if n == 0 {
+            let old = self.tale()?.one;
+            let was = || old.as_ref().map_or(String::new(), |o| re!(r"^\\states\s*\{[^{}]*\}\s*\{([\s\S]*)\}$").sub(strip(&self.part(o.start, o.end)), r"\1"));
+            let text = new.map_or_else(was, String::from);
+            let ties = ties.or(old.map(|o| o.ties)).unwrap_or_default();
+            return self.story_head(&[("one", if strip(&text).is_empty() { String::new() } else { story::said(&ties, &text) })]);
+        }
+        let b = self.beat(n)?;
+        let why = why.unwrap_or(&b.why);
+        let why = if why.is_empty() { String::new() } else { format!("[why={{{}}}]", story::safe(why)) };
+        let text = new.map_or_else(|| self.part(b.inner.0, b.inner.1), story::safe);
+        self.splice(b.start, b.end, &format!("\\beat{why}{{{}}}{{{text}}}", ties.unwrap_or(b.ties).join(", ")));
+        Ok(())
+    }
+    /// A row of the story: behind another, or as the first.
+    fn row(&mut self, after: Option<usize>, row: &str) -> Done<()> {
+        let s = self.tale()?;
+        let i = after.unwrap_or(s.opts.map_or(s.inner.0, |o| o.1 + 1));
+        let end = if after.is_some() || self.t.get(i) == Some(&'\n') { "" } else { "\n" };
+        self.splice(i, i, &format!("\n  {row}{end}"));
+        Ok(())
+    }
+    /// A new sentence where its statement stands in the text, compared with the others.
+    fn story_add(&mut self, ties: &[String], new: &str) -> Done<()> {
+        let (p, s) = (self.paper(), self.tale()?);
+        let nodes: Vec<&Node> = ties.iter().filter_map(|x| p.nodes.get(story::target(x).1)).collect();
+        let text = if new.is_empty() { nodes.first().map_or(String::new(), |n| story::sentence_of(&n.text, false)) } else { new.into() };
+        self.clean(&[&text])?;
+        let at = nodes.iter().map(|n| n.start).filter(|x| *x >= 0).min().unwrap_or(self.t.len() as isize);
+        let place = |b: &Beat| b.ties.iter().map(|x| story::target(x)).filter(|x| !x.0).filter_map(|x| p.nodes.get(x.1)).map(|n| n.start).filter(|x| *x >= 0).min();
+        let after = s.beats.iter().rfind(|b| place(b).is_some_and(|x| x <= at)).map(|b| b.end);
+        let row = format!("\\beat{{{}}}{{{}}}", ties.join(", "), story::safe(&text));
+        match s.beats.first().map(|b| b.start).or(s.asides.first().map(|a| a.start)).filter(|_| after.is_none()) {
+            Some(before) => {
+                self.splice(before, before, &format!("{row}\n  "));
+                Ok(())
+            }
+            None => self.row(after, &row),
+        }
+    }
+    fn story_drop(&mut self, n: i64) -> Done<()> {
+        if n == 0 {
+            return self.story_head(&[("one", String::new())]);
+        }
+        let b = self.beat(n)?;
+        self.cut(b.start, b.end);
+        Ok(())
+    }
+    fn story_aside(&mut self, what: &str, reason: &str) -> Done<()> {
+        let s = self.tale()?;
+        self.clean(&[what, reason])?;
+        let row = format!("\\aside{{{what}}}{{{}}}", story::safe(reason));
+        if let Some(old) = s.asides.iter().find(|a| a.what.to_lowercase() == what.to_lowercase()) {
+            self.splice(old.start, old.end, &row);
+            return Ok(());
+        }
+        self.row(s.asides.last().map(|a| a.end).or(s.beats.last().map(|b| b.end)), &row)
+    }
+    /// The mark of a person. Without a name it is taken away.
+    fn story_agree(&mut self, by: &str, on: &str, seen: &str, held: &str) -> Done<()> {
+        let by = fields(by).join(" ");
+        self.clean(&[&by])?;
+        if by.contains(['{', '}']) {
+            return Err("a name has no braces".into());
+        }
+        let mark = |x: &str| if by.is_empty() { String::new() } else { x.to_string() };
+        self.story_head(&[("agreed", by.clone()), ("on", mark(on)), ("seen", mark(seen)), ("held", mark(held))])
     }
 
     // ---- logic ----

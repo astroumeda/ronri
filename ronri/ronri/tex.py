@@ -33,11 +33,24 @@ ROLES = [("introduction", r"introduction|motivation|序論|はじめに|緒言")
          ("methods", r"method|material|approach|procedure|experimental (?:setup|design)|方法|手法"),
          ("results", r"result|experiment|evaluation|finding|結果|実験"),
          ("discussion", r"discussion|limitation|考察|議論"), ("conclusion", r"conclusion|concluding|summary|結論|まとめ|おわりに")]
-SKIP = re.compile(r"\\begin\{(verbatim\*?|Verbatim|lstlisting|minted|comment|logic)\}([\s\S]*?)\\end\{\1\}|\\verb\*?([^\sa-zA-Z*])[^\n]*?\3|\\[\s\S]|%[^\n]*")
+SKIP = re.compile(r"\\begin\{(verbatim\*?|Verbatim|lstlisting|minted|comment|logic|ronristory|story)\}([\s\S]*?)\\end\{\1\}|\\verb\*?([^\sa-zA-Z*])[^\n]*?\3|\\[\s\S]|%[^\n]*")
 CONFLICT = re.compile(r"^<{7}(?: (.*))?\n([\s\S]*?)(?:^\|{7}[^\n]*\n[\s\S]*?)?^={7}\n([\s\S]*?)^>{7}(?: (.*))?(?:\n|\Z)", re.M)  # what git leaves of a merge it could not make
 REFS = re.compile(r"\\(?:[cC]|auto|name|eq|page|sub|v|V)?ref\*?\s*\{([^}]*)\}")
 SENTENCE = re.compile(r"(?<![A-Z]\.)(?<!\be\.g\.)(?<!\bi\.e\.)(?<!\bFig\.)(?<!\bEq\.)(?<!\bal\.)(?<!\bvs\.)(?<!\bcf\.)(?<!\bSec\.)(?<!\bNo\.)(?<=[.!?])[}\"')\]]*\s+(?=[A-Z0-9\\$\"(])|(?<=[。！？])[}」』）]*\s*")
 STEP = re.compile(r"\\(begin|end)\s*\{([^{}]*)\}|\\(chapter|section|subsection|subsubsection|paragraph)(\*?)(?![a-zA-Z])|\\(label|states|val|title|abstract)\s*(?=\{)|\\(appendix)\b|\\(input|include|subfile|(?:sub)?import)(?![a-zA-Z@])(?:\s*\{([^}]*)\}|[ \t]+([\w./\-]+))|\\(hide)(?![a-zA-Z])\s*(?=[\[{])")
+
+
+def ours_story(text: str, env: str, inner: str) -> bool:
+    """A class or a preamble may have a story of its own, which is a part of the text."""
+    return env != "story" or (not inner.strip() or re.search(r"\\(?:beat|aside)(?![a-zA-Z])|\A\s*\[\s*(?:one|agreed)\s*=", inner) is not None) and not re.search(r"\\(?:(?:sp)?newtheorem|declaretheorem|newenvironment|NewDocumentEnvironment)\*?\s*(?:\[[^\]]*\])?\s*\{story\}", text)
+
+
+def opened(paper) -> str:
+    """The masked text with the sentences of the story in it."""
+    m, s = mask(paper.text), paper.story
+    for b in [s.one] * bool(s.one) + s.beats if s else []:
+        m = m[:b.inner[0]] + mask(paper.text[b.inner[0]:b.inner[1]]) + m[b.inner[1]:]
+    return m
 
 
 def mask(text: str) -> str:
@@ -47,6 +60,8 @@ def mask(text: str) -> str:
     def hide(m):
         if m[1]:
             head = len(m[1]) + 8
+            if m[1] == "story" and not ours_story(text, m[1], m[2]):
+                return m[0][:head] + SKIP.sub(hide, m[2]) + m[0][head + len(m[2]):]
             return m[0][:head] + blank(m[2]) + m[0][head + len(m[2]):]
         return blank(m[0]) if m[3] or m[0][0] == "%" else m[0]
     return SKIP.sub(hide, text)
@@ -133,6 +148,8 @@ class TexReader(Reader):
         except PartsError as e:
             self.error("parts", str(e), e.line, "undo the change, or restore the two lines that mark this file")
         self.scan()
+        from .story import read
+        read(self)
         self.logic_blocks()
         self.resolve()
         self.p.nodes = dict(sorted(self.p.nodes.items(), key=lambda kv: (kv[1].start < 0, kv[1].start)))
@@ -159,6 +176,18 @@ class TexReader(Reader):
             self.error("latex", "\\states takes two arguments: \\states{C1}{text}", self.at(i))
             return
         self.p.states.append(State(self.p.text[a:b].strip(), plain(self.m[c:d]), self.at(i), i, d + 1, section, abstract))
+
+    def value(self, i: int, k: int) -> None:
+        """\\val at i, whose arguments begin at k."""
+        t = self.p.text
+        a, b = self.arg(k)
+        c, d = self.arg(b + 1) if b >= 0 else (-1, -1)
+        if c < 0:
+            self.error("latex", "\\val takes two arguments: \\val{expression}{number}", self.at(i))
+            return
+        expr = t[a:b].strip()
+        source = re.fullmatch(r"cite\s*=(?!=)\s*(.*)", expr, re.S)
+        (self.p.free if source or not expr else self.p.values).append((self.at(i), source[1].strip() if source else expr, t[c:d].strip(), c, d))
 
     def scan(self) -> None:
         p, t, m = self.p, self.p.text, self.m
@@ -231,12 +260,7 @@ class TexReader(Reader):
             elif x[5] == "states":
                 self.state(i, x.end(), here, any(e["env"] == "abstract" for e in stack))
             elif x[5] == "val":
-                a, b = self.arg(x.end())
-                c, d = self.arg(b + 1) if b >= 0 else (-1, -1)
-                if c < 0:
-                    self.error("latex", "\\val takes two arguments: \\val{expression}{number}", self.at(i))
-                    continue
-                p.values.append((self.at(i), t[a:b].strip(), t[c:d].strip(), c, d))
+                self.value(i, x.end())
             elif x[5] == "abstract":
                 a, b = self.arg(x.end())
                 p.abstract = (a, b, self.at(i))

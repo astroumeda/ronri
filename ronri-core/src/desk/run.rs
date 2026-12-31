@@ -358,6 +358,7 @@ impl Session {
                 if self.stopped() {
                     break;
                 }
+                let got = crate::code::remember(&before, got);
                 match records.iter_mut().find(|x| x.0 == p.id) {
                     Some(x) => x.1 = got,
                     None => records.push((p.id.clone(), got)),

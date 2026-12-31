@@ -14,6 +14,9 @@ python3 -m ronri run papers/a.tex   # run its programs, check, then typeset
 python3 -m ronri test papers/a.tex  # run its programs and check
 python3 -m ronri check papers/a.tex # check only, with the results of the last run
 python3 -m ronri watch papers/a.tex # run again on every change
+python3 -m ronri numbers papers/a.tex # the numbers tied to nothing, and what the last run changed
+python3 -m ronri whatif papers/a.tex A1 # which conclusions would fall without A1; without a name, each in turn
+python3 -m ronri graph papers/a.tex  # the map as a web page, with its four levels
 python3 -m ronri adopt old.tex      # find the argument of an ordinary paper; -o new.tex marks it
 python3 -m ronri github papers/a.tex # let GitHub check it at every push
 ```
@@ -166,8 +169,11 @@ The Mac app follows Apple's Human Interface Guidelines: a native toolbar, sideba
 - **Insert** (the plus button or the menu) adds an object after the selected one.
 - **Source** with completion of names, labels, table names and citations, and errors on their lines. Many have a one-click repair.
 - **Map** of the argument. Drag from one box to another to connect them; the `.tex` changes accordingly. Selecting an arrow shows how strength and assumptions are computed.
+  Above it, choose how much it shows: the paper in one **Sentence**, its **Story**, its **Claims**, or **All**. The plus on a box opens only that box. What is left out is merged, not dropped, and trouble inside a box is counted on its edge.
+- **Set Aside**, for an assumption, a ground or a source, shows on the map which conclusions would become undecided or weaker without it. The text stays as it is.
+- **Numbers** lists the numbers that are tied to no result, the abstract first, and after a run what changed and where it occurs.
 - **Programs** shows each program with its results; a click inserts a number into the text, tied to its source.
-- **Problems** lists what is wrong or open, with repairs. **What the Paper Says** puts the title, the questions and the conclusions side by side, with their strength and who judged them, for you to compare.
+- **Problems** lists what is wrong or open, with repairs. **What the Paper Says** puts the title, the story, the questions and the conclusions side by side, with their strength and who judged them, for you to compare.
 - **PDF** after Run (⌘R). Click the page to find the source; the place of the cursor is marked on the page.
 - **Claude** proposes revisions, which you accept change by change. New numbers and citations are pointed out, since the checker cannot know whether they are true. So is every conclusion that would end up weaker, or assume more, than now.
 - **Versions** to compare with or return to an earlier state, and to see what became of the conclusions since.
@@ -187,6 +193,21 @@ A paper split up with `\input{sections/methods}` opens as one text. A grey line 
 If the paper is in a git repository, **Versions** lists its commits and compares any of them with now: did a co-author's change weaken a conclusion? Two versions that git could not merge are an error, with buttons to keep one or both.
 
 **Add the Files** under **Versions** (or `ronri github paper.tex`) writes a workflow and Ronri itself, as one file, into `.github`. Once you commit and push them, GitHub checks the argument at every push and pull request, marks problems at their lines, and warns when a conclusion got weaker. Add `--strict` in the workflow to make that an error. Programs do not run there; their last results count if `.ronri/<paper>/code.json` is committed. Ronri itself never commits or pushes.
+
+## The story
+
+```latex
+\begin{story}[one={\states{K1}{Sleep loss lowers recall.}}]
+  \beat{Q1}{Does a night without sleep matter for memory?}
+  \beat{C1, C2}{Recall fell, and attention did not.}
+  \beat{K1}{Sleep loss impairs consolidation.}
+  \aside{Methods}{Only how it was done.}
+\end{story}
+```
+
+The paper in one sentence, then in five to seven. It is kept in the source and not printed. Ronri warns when a sentence is tied to nothing, when a question, a conclusion or a section is missing from the story, when story and text have another order, when a sentence says more than its statement, and when a statement it tells has fallen since. A reason settles such a difference; it stays listed.
+
+Claude can draft one from the paper. It stays a draft until a person agrees to it, and becomes one again when a sentence changes. Ronri compares ties, order and strength. Whether it is a good story, or a sentence means what its statement says, it cannot tell.
 
 ## How strength is computed
 

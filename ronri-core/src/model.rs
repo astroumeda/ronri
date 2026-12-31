@@ -322,6 +322,59 @@ pub struct Measure {
     pub text: String,
 }
 
+/// A sentence of the story, and the statements it tells.
+#[derive(Clone, Debug, Default)]
+pub struct Beat {
+    /// C1, or  not H2  for a hypothesis that is excluded
+    pub ties: Vec<String>,
+    pub text: String,
+    pub line: usize,
+    pub start: usize,
+    pub end: usize,
+    /// span of the sentence
+    pub inner: (usize, usize),
+    /// span of the names
+    pub tied: (usize, usize),
+    /// why it is out of order, or tied to nothing
+    pub why: String,
+}
+/// A section, a question or a conclusion that the story can do without.
+#[derive(Clone, Debug)]
+pub struct Aside {
+    pub what: String,
+    pub reason: String,
+    pub line: usize,
+    pub start: usize,
+    pub end: usize,
+    /// span of what
+    pub name: (usize, usize),
+}
+#[derive(Clone, Debug, Default)]
+pub struct Story {
+    pub start: usize,
+    pub end: usize,
+    pub line: usize,
+    /// everything between begin and end
+    pub inner: (usize, usize),
+    pub env: String,
+    pub opts: Option<(usize, usize)>,
+    /// the whole paper in one sentence
+    pub one: Option<Beat>,
+    pub beats: Vec<Beat>,
+    pub asides: Vec<Aside>,
+    /// the person who agreed, when, to which sentences, and how the statements stood then
+    pub agreed: String,
+    pub on: String,
+    pub seen: String,
+    pub held: String,
+}
+impl Story {
+    /// The one sentence, and the others.
+    pub fn all(&self) -> impl Iterator<Item = &Beat> {
+        self.one.iter().chain(&self.beats)
+    }
+}
+
 /// \val: what is printed where
 #[derive(Clone, Debug)]
 pub struct Value {
@@ -359,6 +412,8 @@ pub struct Paper {
     /// sentences of the abstract tied to nothing: line, text, span
     pub loose: Vec<(usize, String, isize, isize)>,
     pub values: Vec<Value>,
+    /// \val{}{24}, \val{cite=key}{12}: with the key, or nothing, as the expression
+    pub free: Vec<Value>,
     pub asserts: Vec<(usize, String)>,
     pub programs: Map<Program>,
     /// table -> the assertion that compares it with a program
@@ -371,6 +426,7 @@ pub struct Paper {
     /// names on lines that already have an error
     pub mentioned: BTreeSet<String>,
     pub hides: Vec<Hidden>,
+    pub story: Option<Story>,
     /// references of the printed text to something hidden: line, label
     pub lost: Vec<(usize, String)>,
     /// the source itself asks for the hidden parts to be printed

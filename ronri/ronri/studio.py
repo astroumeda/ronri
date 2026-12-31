@@ -23,12 +23,13 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Dict, List
 
-from . import adopt, claude, code, github, run
+from . import adopt, claude, code, digits, github, run, story, whatif
 from .check import Result, check
 from .cli import explain
 from .convert import template, to_tex
 from .edit import Editor, EditError, merge
 from .graph import layout
+from .levels import chart
 from .library import Library, LibraryError, digest, review
 from .model import ARROW_OF, KINDS, Diag, Rule
 from .parser import STD, parse
@@ -116,6 +117,14 @@ def fixes(result: Result, d: Diag) -> List[dict]:
         return [fix(f"Show {x}", dict(op="hide", id=x, on=False)) for x in d.nodes if x in p.nodes and p.nodes[x].hidden == "self"]
     if d.code == "judgement" and n and "by=" not in " ".join(d.notes):
         return [fix("Clear the Judgement", dict(op="set_node", id=nid, attrs={k: [] for k in ("judged", "by", "on", "why", "seen")}))]
+    if d.code == "story" and p.story:
+        if " leaves out " in d.msg:
+            return [fix(f"Add a Sentence for {nid}", dict(op="story_add", ties=[nid]))]
+        if " is tied to nothing" in d.msg:
+            k = next((k for k, b in enumerate(p.story.beats, 1) if b.line == d.line and d.msg.startswith(f"sentence {k} ")), 0)
+            ends = [x.id for x in p.nodes.values() if x.kind in ("question", "claim", "conclusion")]
+            return [fix(f"It tells {x}", dict(op="story_set", n=k, ties=[x])) for x in ends[:12]] if k else []
+        return []
     if d.code == "abstract" and n:
         return [fix(f"State {nid} in the Abstract", dict(op="state", id=nid))]
     if d.code == "abstract" and not p.abstract:
@@ -143,23 +152,15 @@ def bib_keys(path: str, names: str) -> Dict[str, str]:
     return out
 
 
-def flat(name: str, value, path=()) -> List[dict]:
+def flat(name: str, value) -> List[dict]:
     """Every single number a program reported, with the expression that refers to it."""
-    if isinstance(value, dict):
-        return [x for k, v in value.items() for x in flat(name, v, path + (str(k),))]
-    if isinstance(value, list) and len(value) > 12:
-        value = f"{len(value)} values"
-    elif isinstance(value, list) and any(isinstance(x, (dict, list)) for x in value):
-        return [x for k, v in enumerate(value, 1) for x in flat(name, v, path + (k,))]
-    keys = ", ".join(str(k) if isinstance(k, int) else '"' + k + '"' for k in path)
-    return [dict(expr=f"{name}[{keys}]", key=" / ".join(map(str, path)), value=f"{value:.6g}" if isinstance(value, float) else json.dumps(value, ensure_ascii=False) if not isinstance(value, str) else value,
-                 number=isinstance(value, (int, float)) and not isinstance(value, bool))] if path else []
+    return [dict(expr=digits.refer(name, path), key=" / ".join(map(str, path)), value=digits.show(x), number=digits.is_number(x)) for path, x in digits.leaves(value)]
 
 
 def program(result: Result, p) -> dict:
     s = result.states[p.id]
     rec = {k: s.record[k] for k in ("time", "seconds", "log", "program", "error") if k in s.record}
-    values = flat(p.id, s.values) if s.values else flat(p.id, {r[0]: dict(zip(s.grid[0][1:], r[1:])) for r in s.grid[1:]}) if s.grid else []
+    values = flat(p.id, s.values) if s.values else flat(p.id, digits.as_dict(s.grid)) if s.grid else []
     values = [x for x in values if not x["key"].startswith("units / ")]
     for x in values:
         if x["number"]:
@@ -200,10 +201,11 @@ def view(path: str, text: str) -> dict:
     return dict(text=text, files=segments(text), bare=adopt.bare_paper(paper), title=paper.meta.get("title", ""), overview=result.overview(), nodes=nodes, rules=rules,
                 outline=[dict(level=s.level, title=s.title, line=s.line, role=s.role, number=s.number) for s in paper.outline],
                 abstract=paper.abstract[2] if paper.abstract else 0, bib=bib_keys(path, paper.meta.get("bibliography", "")),
+                story=story.as_data(result, u16),
                 states=[dict(id=s.id, text=s.text, line=s.line, abstract=s.abstract, title=s.title, start=u16(s.start), end=u16(s.end)) for s in paper.states],
                 hides=[] if paper.full else [[u16(h.start), u16(h.end)] for h in paper.hides],
                 loose=[dict(line=x[0], text=x[1], start=u16(x[2]), end=u16(x[3])) for x in paper.loose],
-                programs=[program(result, p) for p in paper.programs.values()],
+                programs=[program(result, p) for p in paper.programs.values()], changed=sum(len(c["items"]) for c in digits.changed(result)),
                 attacks=[dict(src=a.src, dst=a.dst, line=a.line) for a in paper.attacks],
                 patterns=patterns(paper, False) + [p for p in patterns(parse(STD), True) if p["name"] not in paper.patterns],
                 objects=[dict(name=k, kind=v, fields=[f"{k}.{f.name}" for f in paper.classes[v].fields]) for k, v in paper.objects.items()],
@@ -283,6 +285,32 @@ class App:
     def do_analyze(self, name: str, text: str) -> dict:
         return view(self.lib.path(name), text)
 
+    def do_numbers(self, name: str, text: str) -> dict:
+        """The numbers of the text that are tied to nothing, and what the last run changed."""
+        return digits.listing(check(parse(self.lib.path(name), text)))
+
+    def do_numbers_seen(self, name: str, text: str) -> dict:
+        code.forget(self.lib.path(name))
+        return view(self.lib.path(name), text)
+
+    def do_aside(self, name: str, text: str, what: str) -> dict:
+        """What the paper could still say if one statement or one source did not hold."""
+        try:
+            return whatif.aside(check(parse(self.lib.path(name), text)), what)
+        except ValueError as e:
+            raise LibraryError(str(e))
+
+    def do_aside_all(self, name: str, text: str) -> dict:
+        return dict(items=whatif.all_aside(check(parse(self.lib.path(name), text))))
+
+    def do_level(self, name: str, text: str, level: int, open: list = ()) -> dict:
+        """The map with less on it: 1 one sentence, 2 the story, 3 the claims. What is hidden is merged."""
+        result = check(parse(self.lib.path(name), text))
+        try:
+            return chart(result, int(level), open, lambda i: 26 if i in result.chosen and result.nodes[i].kind in ("claim", "conclusion", "hypothesis") and any(a[0] != "?" for a in best(result, i)[1]) else 0)
+        except ValueError as e:
+            raise LibraryError(str(e))
+
     def do_op(self, name: str, text: str, ops: list) -> dict:
         path, focus = self.lib.path(name), None
         ed = Editor(path, text)
@@ -296,7 +324,7 @@ class App:
 
     def do_poll(self, name: str) -> dict:
         paper = parse(self.lib.path(name))
-        return dict(code={i: s.status for i, s in code.states(paper).items()}, hash=digest(self.lib.read(name)), proposals=[p["id"] for p in self.lib.proposals(name)], request=self.lib.request(name), suggestion=(self.lib.suggestion(name) or {}).get("id", ""))
+        return dict(code={i: s.status for i, s in code.states(paper).items()}, hash=digest(self.lib.read(name)), proposals=[p["id"] for p in self.lib.proposals(name)], request=self.lib.request(name), suggestion=(self.lib.suggestion(name) or {}).get("id", ""), draft=(self.lib.suggestion(name, "story") or {}).get("id", ""))
 
     def do_add_file(self, name: str, file: str, data: str) -> dict:
         """A picture dropped on the editor goes next to the paper."""
@@ -534,7 +562,7 @@ class App:
         if not cli:
             raise LibraryError("the claude command was not found")
         jid = secrets.token_hex(8)
-        self.jobs[jid] = claude.Job(cli, prompt, adopt.TASK, adopt.SCHEMA)
+        self.jobs[jid] = claude.Job(cli, prompt, adopt.TASK, adopt.SCHEMA, "suggestion")
         return dict(job=jid)
 
     def do_adopt_paste(self, name: str, reply: str) -> dict:
@@ -551,14 +579,43 @@ class App:
         self.lib.save_version(name, text, "Before marking up (automatic)")
         return view(path, new)
 
+    # ---- the story ----
+    def do_story(self, name: str, text: str) -> dict:
+        """A draft of the story, from an assistant or in the words of the paper."""
+        result, got = check(parse(self.lib.path(name), text)), self.lib.suggestion(name, "story")
+        found = story.settle(result, got) if got else dict(story.start(result), lost=0)
+        return dict(source=got["source"] if got else "", id=got["id"] if got else "", **found)
+
+    def do_story_ask(self, name: str, text: str, how: str) -> dict:
+        prompt = story.request(name, check(parse(self.lib.path(name), text)))
+        if how == "copy":
+            return dict(prompt=story.standalone(prompt))
+        if how == "app":
+            self.lib.set_request(name, dict(instruction="Write a draft of the story of this paper", focus=[], story=True))
+            return {}
+        cli = claude.find_cli()
+        if not cli:
+            raise LibraryError("the claude command was not found")
+        jid = secrets.token_hex(8)
+        self.jobs[jid] = claude.Job(cli, prompt, story.TASK, story.SCHEMA, "story")
+        return dict(job=jid)
+
+    def do_story_paste(self, name: str, reply: str) -> dict:
+        self.lib.suggest(name, story.reply(reply), "a pasted reply", "story")
+        return {}
+
+    def do_story_drop(self, name: str) -> dict:
+        self.lib.suggest(name, None, what="story")
+        return {}
+
     def do_job(self, name: str, id: str, stop: bool = False) -> dict:
         job = self.jobs.get(id)
         if not job:
             raise LibraryError("there is no such request")
         if stop:
             job.stop()
-        if job.state == "done" and job.markup:
-            self.lib.suggest(name, job.reply, "Claude")
+        if job.state == "done" and job.what:
+            self.lib.suggest(name, job.reply, "Claude", job.what)
         elif job.state == "done":
             self.lib.propose(name, job.reply["text"], job.reply["summary"], "Claude")
         if job.state != "running":
@@ -617,7 +674,7 @@ def handler(app: App):
                 return self.reply(404, b"{}", "application/json")
             try:
                 status, out = 200, fn(**json.loads(raw or b"{}"))
-            except (LibraryError, EditError, adopt.AdoptError, github.GitError, run.RunError) as e:
+            except (LibraryError, EditError, adopt.AdoptError, story.StoryError, github.GitError, run.RunError) as e:
                 status, out = 400, dict(error=str(e))
             except Exception as e:
                 print(f"{self.path}: {e!r}", file=sys.stderr)

@@ -25,7 +25,7 @@ use std::rc::Rc;
 pub const MAX_ROUTES: usize = 64; // how many (strength, assumptions) pairs are kept per claim
 
 /// Wording that is only allowed at this strength or above.
-fn tone() -> [(i64, &'static Re); 2] {
+pub fn tone() -> [(i64, &'static Re); 2] {
     [
         (3, re!(r"\b(?:prov(?:e|es|ed|en)|establish(?:es|ed)?|guarantees?)\b|証明した|証明された|証明できた|証明される", "i")),
         (2, re!(r"\b(?:shows?|showed|shown|demonstrates?|demonstrated|confirms?|confirmed|reveals?|revealed)\b|示した|示された|実証した|実証された|明らかにした|明らかになった", "i")),
@@ -36,10 +36,13 @@ fn tone() -> [(i64, &'static Re); 2] {
 fn hedge() -> &'static Re {
     re!(r"[?？]|\b(?:may|might|could|possibl[ey]|possibility|potentially|perhaps|probably|likely|suggests?|hypothes[ie]s|conjectures?|towards?|speculat\w+)\b|かもしれ|可能性|仮説|予想|推測|示唆|だろう|か$", "i")
 }
+pub fn hedged(text: &str) -> bool {
+    hedge().is(strip(text))
+}
 const UNCHECKED: &str = "whether the arrows are sound, whether the title and the conclusions are what the paper should say, whether anything is missing";
 
 /// Keep only undominated pairs: at least as strong with fewer assumptions wins.
-fn add_grade(grades: &mut Vec<Grade>, new: &Grade) -> bool {
+pub fn add_grade(grades: &mut Vec<Grade>, new: &Grade) -> bool {
     if grades.iter().any(|g| g.0 >= new.0 && g.1.is_subset(&new.1)) {
         return false;
     }
@@ -76,6 +79,21 @@ pub struct Checker<'a> {
     chars: Vec<char>,
     /// what derivable() gave for as many rules
     known: RefCell<Option<(usize, Rc<HashSet<String>>)>>,
+    /// what is set aside, if this is the paper without it; see whatif.rs
+    pub aside: Option<Gone>,
+    /// how the story differs from the paper; see story.rs
+    pub tale: Option<crate::story::Tale>,
+    /// what the last run changed; see digits.rs
+    pub changed: std::cell::OnceCell<Vec<crate::digits::Change>>,
+}
+/// The paper without some of its statements.
+#[derive(Default)]
+pub struct Gone {
+    pub ids: BTreeSet<String>,
+    /// statements as they are where the assumption holds
+    pub supposed: HashMap<String, Truth>,
+    /// the gaps that were there before
+    pub holes: HashSet<String>,
 }
 
 fn attr<'a>(n: &'a Node, key: &str) -> &'a [String] {
@@ -120,6 +138,9 @@ impl<'a> Checker<'a> {
             opposites: Opposites::new(&paper.formulas),
             chars: ch(&paper.text),
             known: RefCell::new(None),
+            aside: None,
+            tale: None,
+            changed: Default::default(),
         }
     }
 
@@ -207,12 +228,23 @@ impl<'a> Checker<'a> {
 
     // ---- derivability ----
     /// Can an argument start here? Evidence and equations can, unless they are themselves inferred.
-    fn starts(&self, n: &Node) -> bool {
+    pub fn starts(&self, n: &Node) -> bool {
+        if let Some(x) = self.gone(&n.id) {
+            return x.is_some() && n.imported.as_ref().is_some_and(|g| !g.is_empty());
+        }
         is(n, &["given", "assume", "rebuttal", "code"]) || is(n, &["evidence", "equation", "figure", "table"]) && self.rules_to(&n.id).next().is_none()
+    }
+    /// Something that is set aside, or that is supposed in its place.
+    pub fn gone(&self, id: &str) -> Option<Option<&Truth>> {
+        let g = self.aside.as_ref()?;
+        match g.supposed.get(id) {
+            Some(t) => Some(Some(t)),
+            None => g.ids.contains(id).then_some(None),
+        }
     }
     fn derive(&self, blocked: &HashSet<&str>) -> HashSet<String> {
         let ruled: HashSet<&str> = self.rules.iter().map(|r| r.target.as_str()).collect();
-        let start = |n: &Node| is(n, &["given", "assume", "rebuttal", "code"]) || is(n, &["evidence", "equation", "figure", "table"]) && !ruled.contains(n.id.as_str());
+        let start = |n: &Node| if self.aside.is_some() && self.gone(&n.id).is_some() { self.starts(n) } else { is(n, &["given", "assume", "rebuttal", "code"]) || is(n, &["evidence", "equation", "figure", "table"]) && !ruled.contains(n.id.as_str()) };
         let mut done: HashSet<&str> = HashSet::new();
         let mut todo: Vec<&str> = vec![];
         for n in self.nodes.values() {
@@ -402,6 +434,16 @@ impl<'a> Checker<'a> {
 
     // ---- rebuttals ----
     fn check_attacks(&mut self) {
+        let Some(gone) = &self.aside else { return self.attacked() };
+        // a reply that has fallen here answers nothing, so only gaps that were there before count as filled
+        let some = self.rules.iter().filter(|r| !r.hole || gone.holes.contains(&r.target)).cloned().collect();
+        let rules = std::mem::replace(&mut self.rules, some);
+        self.known.replace(None);
+        self.attacked();
+        self.rules = rules;
+        self.known.replace(None);
+    }
+    fn attacked(&mut self) {
         let mut attacks: Vec<&Attack> = vec![];
         for a in &self.paper.attacks {
             if self.direct.get(&a.src).is_some_and(|t| t.value == "false") || self.waiting(&a.src) {
@@ -445,6 +487,9 @@ impl<'a> Checker<'a> {
 
     // ---- strength and assumptions ----
     fn put(&mut self, id: &str, mut grade: Grade, rule: Option<&Rc<Rule>>, src: &[Source]) -> bool {
+        if self.aside.as_ref().is_some_and(|g| g.ids.contains(id)) {
+            return false;
+        }
         grade.1.extend(self.conceded.get(id).into_iter().flatten().map(|r| format!("¬{r}")));
         let cur = self.grades.keep(id, vec![]);
         if cur.len() >= MAX_ROUTES || !add_grade(cur, &grade) {
@@ -559,18 +604,27 @@ impl<'a> Checker<'a> {
         false
     }
 
-    /// A title that states a mere possibility has to say so. Which statement it stands for is up to the author.
-    fn check_title(&mut self, id: &str, line: usize) {
-        let Some(n) = self.nodes.get(id).cloned() else { return };
-        let said = self.paper.meta.get("title").map_or("", |x| x);
-        if !is(&n, &["claim", "conclusion", "hypothesis"]) || hedge().search(strip(said)).is_some() {
-            return;
-        }
+    /// conjecture, left open or excluded, if a statement is no more than that.
+    pub fn mere(&self, id: &str) -> String {
+        let Some(n) = self.nodes.get(id) else { return String::new() };
         let how = match self.chosen.get(id) {
-            Some(g) if !self.excluded_hypothesis(&n) => if n.strength.filter(|s| *s > 0).unwrap_or(3).min(g.0) == 1 { "conjecture".to_string() } else { String::new() },
+            Some(g) if !self.excluded_hypothesis(n) => if n.strength.filter(|s| *s > 0).unwrap_or(3).min(g.0) == 1 { "conjecture".to_string() } else { String::new() },
             _ => self.standing(id),
         };
         if matches!(how.as_str(), "conjecture" | "left open" | "excluded") {
+            how
+        } else {
+            String::new()
+        }
+    }
+
+    /// A title that states a mere possibility has to say so. Which statement it stands for is up to the author.
+    fn check_title(&mut self, id: &str, line: usize) {
+        if !matches!(self.kind(id), "claim" | "conclusion" | "hypothesis") || hedged(self.paper.meta.get("title").map_or("", |x| x)) {
+            return;
+        }
+        let how = self.mere(id);
+        if !how.is_empty() {
             let note = "say so (may, suggests), make it a question, or let the title state what the paper concludes; a title that only names the topic needs no \\states";
             self.warn("title", format!("the title states {id} as a fact, but it is {how}"), line, &[note], &[id]);
         }
@@ -581,7 +635,7 @@ impl<'a> Checker<'a> {
         n.kind == "hypothesis" && self.truth.get(&n.id).is_some_and(|t| t.value == "false")
     }
     /// In a few words, how firmly the paper holds a statement.
-    fn standing(&self, id: &str) -> String {
+    pub fn standing(&self, id: &str) -> String {
         let Some(n) = self.nodes.get(id) else { return "in a file that is not open".into() };
         if self.excluded_hypothesis(n) {
             return "excluded".into();
@@ -1045,6 +1099,12 @@ impl<'a> Checker<'a> {
             let why = find(Some(expr)).or(find(None)).unwrap_or("");
             self.condition(expr, *line, "the assertion", &[], why);
         }
+        let cited = if p.free.iter().any(|v| !v.expr.is_empty()) { crate::digits::cited(p) } else { HashSet::new() };
+        for v in &p.free {
+            for k in v.expr.split(',').map(strip).filter(|k| !k.is_empty() && !cited.contains(*k)) {
+                self.warn("source", format!("{} is said to come from {k}, but the paper does not cite {k}", v.text), v.line, &[], &[]);
+            }
+        }
         for v in &p.values {
             let (line, expr) = (v.line, &v.expr);
             let got = evaluate(expr, &self.env, p).and_then(|got| {
@@ -1202,7 +1262,8 @@ impl<'a> Checker<'a> {
         }
     }
 
-    pub fn run(mut self) -> Self {
+    /// The argument alone: what holds, how firmly, and on what.
+    pub fn argue(&mut self) {
         self.look();
         self.choose_cases();
         self.settle();
@@ -1216,6 +1277,9 @@ impl<'a> Checker<'a> {
         self.compute_grades();
         self.check_strength();
         self.decide();
+    }
+    pub fn run(mut self) -> Self {
+        self.argue();
         self.check_contradictions();
         self.check_hypotheses();
         self.check_values();
@@ -1223,8 +1287,10 @@ impl<'a> Checker<'a> {
         self.check_shape();
         if self.paper.path.ends_with(".tex") {
             self.check_layout();
+            crate::story::check(&mut self);
             self.check_hidden();
             self.check_text();
+            crate::digits::warn(&mut self);
         }
         self.diags.sort_by_key(|d| (d.level != "error", if d.line == 0 { usize::MAX } else { d.line }));
         self

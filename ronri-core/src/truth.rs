@@ -14,6 +14,7 @@ use crate::code::sha256;
 use crate::eval::{evaluate, Calc, Held};
 use crate::map::Map;
 use crate::model::{Node, Rule};
+use crate::re;
 use crate::output::{head, Output, Table};
 use crate::table::bare;
 use crate::text::*;
@@ -43,7 +44,7 @@ pub struct Truth {
     pub grounds: Grounds,
 }
 impl Truth {
-    fn new(value: &'static str, basis: &'static str, note: impl Into<String>) -> Truth {
+    pub fn new(value: &'static str, basis: &'static str, note: impl Into<String>) -> Truth {
         Truth { value, basis, note: note.into(), grounds: Grounds::new() }
     }
     fn on(mut self, kind: &'static str, what: &str) -> Truth {
@@ -52,9 +53,30 @@ impl Truth {
     }
 }
 
+/// What a number is tied to is no word of the text around it.
+pub fn untied(t: &str) -> String {
+    if !t.contains("\\val") {
+        return t.into();
+    }
+    re!(r"\\val\s*\{[^{}]*\}\s*\{([^{}]*)\}").sub(t, r"\1")
+}
+fn said(n: &Node) -> &str {
+    if n.body.is_empty() {
+        &n.text
+    } else {
+        &n.body
+    }
+}
 /// A judgement is about these words. If they change, it no longer counts.
 pub fn wording(n: &Node) -> String {
-    sha256(fields(if n.body.is_empty() { &n.text } else { &n.body }).join(" ").as_bytes())[..8].into()
+    digest(&untied(said(n)))
+}
+fn digest(t: &str) -> String {
+    sha256(fields(t).join(" ").as_bytes())[..8].into()
+}
+/// Older marks took the text as it is written.
+fn unchanged(n: &Node, seen: &str) -> bool {
+    seen == wording(n) || seen == digest(said(n))
 }
 fn attr<'a>(n: &'a Node, key: &str) -> &'a [String] {
     n.attrs.get(key).map_or(&[], |x| x)
@@ -97,7 +119,8 @@ impl Checker<'_> {
 
     pub fn look(&mut self) {
         for (i, g) in self.paper.tables.iter() {
-            self.env.set(i, Held::Table(Rc::new(Table { name: i.clone(), cells: g.clone() })));
+            let gone = self.aside.as_ref().is_some_and(|x| x.ids.contains(i));
+            self.env.set(i, if gone { Held::Pending(format!("{i} is set aside")) } else { Held::Table(Rc::new(Table::new(i, g.clone()))) });
         }
         for (i, s) in self.states.iter() {
             let values = V::from(&s.values);
@@ -106,7 +129,7 @@ impl Checker<'_> {
                 if s.status != "fresh" {
                     Held::Pending(if s.status != "failed" { s.note.clone() } else { format!("{i} {}", s.note) })
                 } else if let Some(g) = s.grid.as_ref().filter(|_| !values.truth()) {
-                    Held::Table(Rc::new(Table { name: i.clone(), cells: g.clone() }))
+                    Held::Table(Rc::new(Table::new(i, g.clone())))
                 } else {
                     Held::Out(Rc::new(Output::new(i, values)))
                 },
@@ -194,6 +217,9 @@ impl Checker<'_> {
 
     /// What is known about a statement without looking at the argument.
     fn verdict(&mut self, n: &Node) -> Option<Truth> {
+        if let Some(x) = self.gone(&n.id) {
+            return Some(x.cloned().unwrap_or_else(|| Truth::new("unknown", "aside", format!("{} is set aside", n.id))));
+        }
         let id = n.id.as_str();
         let mut test = one(n, "test");
         let matched = self.paper.matches.has(id);
@@ -283,7 +309,7 @@ impl Checker<'_> {
         if who.is_empty() {
             self.warn("judgement", format!("nobody is named for the judgement on {id}"), n.line, &["add by={name}"], &[id]);
         }
-        if !seen.is_empty() && seen != wording(n) {
+        if !seen.is_empty() && !unchanged(n, &seen) {
             let who = if who.is_empty() { "somebody" } else { &who };
             self.warn("judgement", format!("the wording of {id} has changed since {who} judged it, so the judgement no longer counts"), n.line, &["judge it again"], &[id]);
             return Some(Truth::new("unknown", "judged", "judged before its wording changed"));
@@ -298,7 +324,7 @@ impl Checker<'_> {
         let (said, who, seen) = (one(n, "judged").to_lowercase(), one(n, "by"), one(n, "seen"));
         let who = if who.is_empty() { "somebody".to_string() } else { who };
         match said.as_str() {
-            "true" | "false" | "unsure" if !seen.is_empty() && seen != wording(n) => format!("{who}, before its wording changed"),
+            "true" | "false" | "unsure" if !seen.is_empty() && !unchanged(n, &seen) => format!("{who}, before its wording changed"),
             "true" => who,
             "false" | "unsure" => format!("{who}, as {said}"),
             _ => "nobody".into(),

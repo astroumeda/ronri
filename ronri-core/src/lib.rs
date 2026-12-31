@@ -8,6 +8,7 @@ pub mod claude;
 pub mod code;
 pub mod convert;
 pub mod define;
+pub mod digits;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod desk;
 pub mod dump;
@@ -15,6 +16,7 @@ pub mod edit;
 pub mod eval;
 pub mod formula;
 pub mod graph;
+pub mod levels;
 pub mod logic;
 pub mod map;
 pub mod model;
@@ -26,6 +28,7 @@ pub mod py;
 pub mod re;
 pub mod revise;
 pub mod stats;
+pub mod story;
 pub mod table;
 #[rustfmt::skip]
 pub mod tables;
@@ -37,3 +40,4 @@ pub mod value;
 pub mod view;
 #[cfg(target_arch = "wasm32")]
 pub mod wasm;
+pub mod whatif;

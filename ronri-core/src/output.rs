@@ -44,12 +44,24 @@ pub fn head(x: &str) -> String {
     re!(r"\s*[(\[].*$").sub(x, "")
 }
 
+/// What was read: a row, or any, and a column; or the way into a report.
+pub type Log = Rc<std::cell::RefCell<Vec<Vec<Option<String>>>>>;
+
 #[derive(Debug)]
 pub struct Table {
     pub name: String,
     pub cells: Grid,
+    pub log: Option<Log>,
 }
 impl Table {
+    pub fn new(name: &str, cells: Grid) -> Table {
+        Table { name: name.into(), cells, log: None }
+    }
+    fn note(&self, row: Option<usize>, c: usize) {
+        if let Some(log) = &self.log {
+            log.borrow_mut().push(vec![row.map(|r| self.cell(r, 0).into()), Some(self.cell(0, c).into())]);
+        }
+    }
     fn cell(&self, r: usize, c: usize) -> &str {
         self.cells[r].get(c).map_or("", |x| x)
     }
@@ -82,9 +94,11 @@ impl Table {
         }
         if key.len() == 2 {
             let (r, c) = (self.row(&key[0])?, self.column(&key[1])?);
+            self.note(Some(r), c);
             return Ok(number(self.cell(r, c)));
         }
         let c = self.column(&key[0])?;
+        self.note(None, c);
         Ok(V::List(self.cells[1..].iter().filter(|r| c < r.len()).map(|r| number(&r[c])).collect()))
     }
     /// The unit of a cell: as declared, or from the head of its column, its row, or the cell itself.
@@ -123,10 +137,14 @@ pub struct Output {
     pub values: V,
     root: Option<Rc<Output>>,
     path: Vec<V>,
+    pub log: Option<Log>,
 }
 impl Output {
     pub fn new(name: &str, values: V) -> Output {
-        Output { name: name.into(), values, root: None, path: vec![] }
+        Output { name: name.into(), values, root: None, path: vec![], log: None }
+    }
+    pub fn logged(name: &str, values: V, log: Log) -> Output {
+        Output { log: Some(log), ..Output::new(name, values) }
     }
     fn root(&self) -> &Output {
         self.root.as_deref().unwrap_or(self)
@@ -216,7 +234,9 @@ impl Output {
         };
         if more {
             let name = format!("{}[{}]", self.name, key.iter().map(V::repr).collect::<Vec<_>>().join(", "));
-            at = V::Out(Rc::new(Output { name, values: at, root: Some(self.root.clone().unwrap_or(self.clone())), path: real.clone() }));
+            at = V::Out(Rc::new(Output { name, values: at, root: Some(self.root.clone().unwrap_or(self.clone())), path: real.clone(), log: None }));
+        } else if let Some(log) = &self.root().log {
+            log.borrow_mut().push(real.iter().map(|x| Some(x.text())).collect());
         }
         Ok((at, real))
     }

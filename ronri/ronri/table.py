@@ -102,6 +102,7 @@ def number(cell: str) -> Union[float, str]:
 class Table:
     def __init__(self, name: str, cells: Grid):
         self.name, self.cells = name, cells
+        self.log: Optional[list] = None  # what was read
 
     def __repr__(self) -> str:
         return "a whole table"
@@ -147,8 +148,12 @@ class Table:
         head, side = self.cells[0], [r[0] for r in self.cells]
         if isinstance(key, tuple):
             r, c = self.find(key[0], side, "row"), self.find(key[1], head, "column")
+            if self.log is not None:
+                self.log.append((side[r], head[c]))
             return number(self.cells[r][c] if c < len(self.cells[r]) else "")
         c = self.find(key, head, "column")
+        if self.log is not None:
+            self.log.append((None, head[c]))
         return [number(r[c]) for r in self.cells[1:] if c < len(r)]
 
 
@@ -157,6 +162,7 @@ class Output:
 
     def __init__(self, name: str, values: Any, root: Optional["Output"] = None, path: Tuple = ()):
         self.name, self.values, self.root, self.path = name, values, root or self, path
+        self.log: Optional[list] = None  # what was read
 
     def __repr__(self) -> str:
         return "a whole report"
@@ -202,7 +208,10 @@ class Output:
             at = at[hit]
             real.append(hit)
         real = (*self.path, *real)
-        return (Output(f"{self.name}[{', '.join(map(repr, path))}]", at, self.root, real) if isinstance(at, dict) or isinstance(at, list) and any(isinstance(x, dict) for x in at) else at), real
+        more = isinstance(at, dict) or isinstance(at, list) and any(isinstance(x, dict) for x in at)
+        if self.root.log is not None and not more:
+            self.root.log.append(real)
+        return (Output(f"{self.name}[{', '.join(map(repr, path))}]", at, self.root, real) if more else at), real
 
 
 class Pending:

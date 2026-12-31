@@ -145,7 +145,72 @@ def logic(r):
     return name, fuzz.damage(t, r)
 
 
-MAKE = {"logic": logic, "values": values, "text": text, "forms": forms, "import": imports, "edges": edges}
+def tale(r):
+    """A paper with its story, with numbers in its prose, and with programs that ran before."""
+    ids = {"question": ["Q1", "Q2"], "given": ["G1"], "assume": ["A1", "A2"], "evidence": ["E1", "E2"], "hypothesis": ["H1", "H2"], "claim": ["C1", "C2", "C3", "C4"], "rebuttal": ["R1"], "conclusion": ["K1", "K2"]}
+    kind = {i: k for k, xs in ids.items() for i in xs if r.random() < .97}
+    have = list(kind) + ["fig:a"]
+    word = lambda: r.choice(["sleep", "memory", "recall", "loss", "a night", "睡眠", "記憶", "the $x_1$ effect", "5\\% of it", "speed"])
+    strong = lambda: r.choice(["shows", "proves", "suggests", "may lower", "lowers", "is", "demonstrated", "を示した", "かもしれない", "whether", "confirms"])
+    say = lambda: f"{word().capitalize()} {strong()} {word()}{r.choice(['', '', ' and ' + word()])}{r.choice(['.', '.', '?', '。', ''])}"
+    num = lambda: r.choice(["0.03", "7", "25.2", "12", "36 people", "7.0\\,ms", "3\\%", "25\\%", "1,000", "-5", "$n = 40$", "$p < 0.05$", "$2.5 \\times 10^{-3}$", "in 2013", "2020 people", "Figure 3", "Section 2", "$x_2^3$", "(4)", "0.2", ".049", "\\val{}{24}", "\\val{cite=smith2020}{12}", "\\val{cite=lee99, a}{7}",
+                            '\\val{stats["p"]}{0.03}', '\\val{stats["n"]}{25} people', '\\val{tab:x["A", "Time"]}{7}', '\\val{round(stats["q"])}{12}', "3rd", "1st to 5", "$\\pm 3$", "20--30", "図3", "24時間", "3 \\cite{smith2020}", "\\(k = 12\\)", "\\textbf{36}", "0.030", "18 of 25", "10-fold"])
+    prose = lambda: f"{say()} We saw {num()} and {num()}{r.choice([' here', ' (' + num() + ')', ''])}. "
+    options = {"question": lambda: "", "given": lambda: r.choice(["[cite=smith2020]", "[cite=lee99]", ""]), "assume": lambda: "", "evidence": lambda: r.choice(["[cite=smith2020]", '[test={stats["p"] < 0.05}]', "[source=G1]", ""]), "hypothesis": lambda: r.choice(["", '[test={stats["q"] > 9}]']),
+               "claim": lambda: r.choice(["", "", "[strict]", "[conjecture]", "[judged=true, by={A. B.}]", "[judged=false]", "[under=A1]"]), "rebuttal": lambda: r.choice(["", "[concede]"]), "conclusion": lambda: r.choice(["[answers=Q1]", "[answers={Q1, Q2}]", ""])}
+    block = lambda i: f"\\begin{{{kind[i]}}}{options[kind[i]]()}{{{i}}} {say()} {r.choice(['', '', prose()])}\\end{{{kind[i]}}}\n"
+    order = sorted(kind, key=lambda i: (list(ids).index(kind[i]) + r.choice([0, 0, 0, 3, -3]), i))
+    heads = ["Introduction", "Methods", "Results", "Discussion", "Conclusions", "Acknowledgements", "付録"]
+    r.random() < .2 and r.shuffle(heads)
+    cut = max(1, -(-len(order) // 5))
+    label = lambda k: r.choice(["", f"\\label{{sec:{k}}}"])
+    body = "".join(f"\\{r.choice(['section', 'section', 'section', 'subsection', 'section*'])}{{{h}}}{label(k)}\n{prose()}\n" + "".join(block(i) + r.choice(["", prose() + "\n\n"]) for i in order[k * cut:(k + 1) * cut]) for k, h in enumerate(heads))
+    pick = lambda *ks: r.choice([i for i, k in kind.items() if k in ks] or have)
+    low = lambda: pick("given", "assume", "evidence", "claim", "claim", "hypothesis")
+    arrow = lambda: r.choice(["=>", "->", "->", "~>"])
+    logic = [f"{', '.join(dict.fromkeys(low() for _ in range(r.choice([1, 1, 2, 3]))))} {arrow()} {pick('claim', 'claim', 'claim', 'hypothesis', 'conclusion')}" for _ in range(r.randrange(3, 10))]
+    if r.random() < .6:  # everything hangs together
+        base = lambda: r.choice([i for i in ("G1", "A1", "A2", "E1", "E2") if i in kind] or have)
+        logic = [f"{', '.join(dict.fromkeys(base() for _ in range(r.choice([1, 2]))))} {arrow()} {i}" for i in kind if i in ("C1", "C2", "H1") for _ in range(r.choice([1, 1, 2, 4]))]
+        logic += [f"{', '.join(dict.fromkeys(r.choice(['C1', 'C2', base()]) for _ in range(r.choice([1, 2]))))} {arrow()} {i}" for i in ("C3", "C4") for _ in range(r.choice([1, 1, 2, 4]))]
+        logic += [f"{', '.join(dict.fromkeys(r.choice(['C3', 'C4', 'C2', 'H1', base()]) for _ in range(r.choice([1, 2]))))} {arrow()} {i}" for i in ("K1", "K2", "K1") for _ in range(r.choice([1, 1, 2]))] + r.choice([[], ["K1 -> K2"], ["K1 -> C4"]])
+    logic += [f"{low()}, {pick('claim')} {arrow()} {pick('conclusion')}" for _ in range(r.randrange(1, 3))] + r.choice([[], [f"{pick('rebuttal')} -x {pick('claim', 'conclusion')}"]]) + r.choice([[], [f"{low()} -> not R1"]]) + r.choice([[], [f"lambda A1: {pick('claim')} => {pick('claim', 'conclusion')}"]])
+    logic += r.choice([[], ["exclusive(H1, H2)"]]) + r.choice([[], [f"E1 -> {pick('claim')} when stats[\"ok\"]"]]) + r.choice([[], ["... -> C2"]]) + r.choice([[], ["not H2 -> K1"]]) + r.choice([[], ['unit stats["q"]: ms']]) + ['code stats = run("a.py", 3, reads="d.csv")'] + r.choice([[], ['code grid = run("a.py", out="g.csv")']])
+    ties = lambda: ", ".join(r.choice([lambda: r.choice(have), lambda: pick("claim", "conclusion", "question"), lambda: pick("claim", "conclusion"), lambda: "not H1", lambda: r.choice(["¬H2", "not  C1", "Z9"]) if r.random() < .3 else pick("claim")])() for _ in range(r.choice([0, 1, 1, 1, 1, 2, 3])))
+    told = lambda: say() + r.choice(["", "", " " + num() + "."])
+    one = r.choice(["", "one={" + told() + "}", "one={\\states{" + ties() + "}{" + told() + "}}"])
+    head = ", ".join(x for x in [one, r.choice(["", "", "", "agreed={A. B.}", "agreed=Me, on=2026-01-02, seen=abc"]), r.choice([""] * 30 + ["aggreed=x"])] if x)
+    beats = "".join(f"  \\beat{r.choice(['', '', '', '[why={' + say() + '}]'])}{{{ties()}}}{{{told()}}}\n" for _ in range(r.randrange(0, 8)))
+    asides = "".join(f"  \\aside{{{r.choice(['Methods', 'methods', 'Results', 'Q1', 'K2', 'sec:1', 'Nowhere', 'Discussion', '付録'])}}}{{{r.choice(['It is only how it was done.', '', say()])}}}\n" for _ in range(r.randrange(0, 3)))
+    env = r.choice(["story", "story", "ronristory"])
+    story = f"\\begin{{{env}}}" + (f"[{head}]" if head else "") + f"\n{beats}{asides}{r.choice([''] * 30 + ['stray words'])}\\end{{{env}}}\n" if r.random() < .93 else ""
+    table = f"\\begin{{table}}\\caption{{Means of {num()}}}\\label{{tab:x}}\\begin{{tabular}}{{lrr}} & Time & Recall (\\%) \\\\ A & 7.0 & 25 \\\\ B & {r.randrange(60)} & 3 \\\\ \\end{{tabular}}\\end{{table}}\n"
+    rest = f"\\begin{{abstract}}{prose()}\\states{{K1}}{{{say()}}} \\end{{abstract}}\n"
+    return "p.tex", f"\\title{{\\states{{K1}}{{{say()}}}}}\n\\begin{{document}}\n\\maketitle\n" + r.choice([story + rest, rest + story]) + body + table + "\\begin{figure}\\includegraphics{a}\\caption{A picture with 12 dots}\\label{fig:a}\\end{figure}\n\\begin{logic}\n" + "\n".join(logic) + "\n\\end{logic}\n\\end{document}\n"
+
+
+def agreed(path, t, r):
+    """Somebody agrees to the story, and then the paper changes."""
+    from ronri import story
+    from ronri.check import check
+    from ronri.edit import EditError, Editor
+    from ronri.parser import parse
+    ed = Editor(path, t)
+    if ed.paper.story is None:
+        return t
+    d = story.as_data(check(ed.paper), lambda i: i)
+    try:
+        ed.apply(dict(op="story_agree", by="A. B.", on="2026-01-02", seen=d["seen"], held=d["held"]))
+        for _ in range(r.randrange(0, 3)):
+            beats = len(ed.paper.story.beats)
+            ed.apply(r.choice([dict(op="story_set", n=r.randrange(0, beats + 1), text="Something else now."), dict(op="story_drop", n=max(1, beats)), dict(op="rename", id="C1", name="Cx"), dict(op="set_node", id="C2", body="Other words."), dict(op="delete_node", id="C3"),
+                              dict(op="story_aside", what="Methods", reason="It is how."), dict(op="story_add", ties=["K1"]), dict(op="set_node", id="K1", strength=1)]))
+    except (EditError, ValueError):
+        pass
+    return ed.text.replace("=>", "~>", r.choice([0, 0, 2])) if r.random() < .5 else ed.text
+
+
+MAKE = {"tale": tale, "logic": logic, "values": values, "text": text, "forms": forms, "import": imports, "edges": edges}
 
 
 def one(job):
@@ -164,11 +229,17 @@ def one(job):
                     open(os.path.join(tmp, f), "w").write(x)
             path = os.path.join(tmp, name)
             try:
+                if kind == "tale" and r.random() < .5:
+                    t = agreed(path, t, r)
                 p, records = parse(path, t), {}
                 for g in p.programs.values():
                     rec = {"ok": r.random() < .93, "error": "stopped", "log": "a\n\nb\nc\nd\ne\nf", "values": report(r)}
                     if g.out == "g.csv":
                         rec.update(values=None, grid=[["", "Time", "Recall (%)"], ["A", "5", "7.25"], ["B", "7.1 ms", "x"]])
+                    if kind == "tale" and r.random() < .6:
+                        old = report(r)
+                        rec["before"] = {"values": {**rec["values"], **{k: old[k] for k in r.sample(sorted(old), 4)}} if rec["values"] else None, "grid": rec.get("grid") and [["", "Time", "Recall (%)"], ["A", "7", "7.25"], ["C", "12", "x"]], "time": "2026-01-01T00:00:00"}
+                        rec["time"] = "2026-01-02T00:00:00"
                     if r.random() < .05:
                         rec["unstable"] = ["p: 0.1, 0.2"]
                     try:

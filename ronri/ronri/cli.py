@@ -1,4 +1,4 @@
-"""Commands: check, compare, test, run, watch, explain, graph, adopt, ci, github, new, convert, studio, mcp"""
+"""Commands: check, compare, test, run, watch, explain, numbers, whatif, graph, adopt, ci, github, new, convert, studio, mcp"""
 from __future__ import annotations
 
 import argparse
@@ -16,6 +16,7 @@ from .check import Result, check, grade_text
 from .model import ARROW_OF, KINDS, STRENGTH_NAME, STRENGTH_WORD, Diag
 from .parser import parse
 from .parts import BEGIN, join, segments
+from .story import words
 
 # Normal in a paper that is still being written; --draft turns these into warnings.
 UNFINISHED = {"unsupported", "hole", "open-rebuttal", "standoff", "no-question", "no-conclusion", "unanswered", "aimless", "missing-file"}
@@ -99,6 +100,7 @@ def says(result: Result) -> List[str]:
     out = [style(f"not checked: {o['unchecked']}", "2"), "", f"title  {o['title'] or '(none)'}"]
     if result.paper.path.endswith(".tex"):
         out.append("       tied to: " + (", ".join(f"{x['id']} ({x['standing']})" for x in o["tied"]) or "nothing"))
+    out += words(result)
     ends, told = {k["id"]: k for k in o["ends"]}, set()
 
     def end(k: dict) -> List[str]:
@@ -134,6 +136,54 @@ def run_code(paper, mode: str, stale_only: bool = False) -> None:
         raise
 
 
+WHERE = {"abstract": "abstract", "conclusion": "conclusion", "caption": "captions", "story": "story", "text": "text"}
+
+
+def numbers(result: Result) -> int:
+    from .digits import listing
+    got, before = listing(result), ""
+    for c in got["changes"]:
+        print(f"{c['id']} gave other results on {c['time']} than on {c['since']}:")
+        for x in c["items"]:
+            print(f"  {x['expr']}: {x['old']} -> {'gone' if x['new'] is None else x['new']}")
+            for p in x["places"]:
+                print(f"    line {p['line']}: {p['what']}{' ' + p['text'] if p['text'] else ''}{'' if p['fine'] else '  <- ' + p['now'] if p['now'] else '  <- check this'}")
+            for n in x["loose"]:
+                print(f"    line {n['line']}: {n['text']} is tied to nothing, but it is what this result was before")
+    print(f"{len(got['numbers'])} numbers are tied to nothing")
+    for n in got["numbers"]:
+        if n["where"] != before:
+            before = n["where"]
+            print(f"  in the {WHERE.get(before, before)}")
+        same = ", ".join(h["expr"] for h in n["hits"])
+        print(f"    line {n['line']}: {n['before']} [{n['text']}] {n['after']}" + (f"  (the same value: {same})" if same else ""))
+    print("Not looked at: numbers in words, in pictures, and inside commands of your own.")
+    return 0
+
+
+def whatif(result: Result, what: str) -> int:
+    from .whatif import all_aside, aside
+    says = lambda e: {"undecided": "would be undecided", "weaker": f"would be weaker: {e['after']} instead of {e['before']}", "assumes": f"would also assume {', '.join(e['more'])}", "same": "would stay as it is", "open": "is not established now either"}[e["change"]]
+    if what:
+        try:
+            got = aside(result, what)
+        except ValueError as e:
+            print(e, file=sys.stderr)
+            return 2
+        print(f"If {what} could not be relied on ({', '.join(got['ids'])}):" if got["source"] else f"If {what} were not known to hold:")
+        for e in got["ends"]:
+            print(f"  {e['id']} {says(e)}" + (f", through {', '.join(e['way'][1:])}" if len(e["way"]) > 1 else ""))
+    else:
+        for x in all_aside(result):
+            print(f"{x['what']} [{x['kind']}] {x['text']}" + ("" if x["checked"] else "  (nothing checks it here)") if not x["source"] else f"{x['what']}, the source of {', '.join(x['ids'])}")
+            for e in x["ends"] or ():
+                print(f"  {e['id']} {says(e)}")
+            if not x["ends"]:
+                print("  no conclusion would change")
+    print("Set aside means undecided, not false. This holds as the arrows are written.")
+    return 0
+
+
 def run_paper(path: str, draft: bool, out: str, mode: str = "ask", stale_only: bool = False, full: bool = False) -> int:
     from .run import RunError, compile
     run_code(parse(path), mode, stale_only)
@@ -161,11 +211,14 @@ def main(argv=None) -> int:
     sub = ap.add_subparsers(dest="cmd", required=True, metavar="command")
     draft = "treat what is merely unfinished as warnings"
     for name, text in [("check", "check the argument"), ("test", "run the code and check the paper against its results"), ("run", "run the code, check, then typeset to PDF"), ("watch", "run again whenever the file changes"),
-                       ("explain", "show how a statement is derived"), ("graph", "write the argument map as HTML"), ("convert", "turn a .ronri file into a LaTeX paper")]:
+                       ("explain", "show how a statement is derived"), ("numbers", "list the numbers that are tied to nothing, and what the last run changed"),
+                       ("whatif", "what the conclusions would lose if a statement or a source did not hold"), ("graph", "write the argument map as HTML"), ("convert", "turn a .ronri file into a LaTeX paper")]:
         p = sub.add_parser(name, help=text)
         p.add_argument("file")
         if name == "explain":
             p.add_argument("id")
+        if name == "whatif":
+            p.add_argument("id", nargs="?", default="", help="a statement such as A1, or the key of a source; without it, each in turn")
         if name in ("check", "test", "run", "watch"):
             p.add_argument("--draft", action="store_true", help=draft)
         if name in ("test", "run", "watch"):
@@ -264,6 +317,10 @@ def main(argv=None) -> int:
             return 2
         print(result.paper.local(explain(result, args.id)))
         return 0
+    if args.cmd == "numbers":
+        return numbers(result)
+    if args.cmd == "whatif":
+        return whatif(result, args.id)
     if args.cmd == "graph":
         from .graph import render
         out = args.output or base + ".html"

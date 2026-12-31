@@ -5,12 +5,13 @@ import difflib
 import re
 from typing import Callable, List, Optional, Tuple
 
+from . import story
 from .define import MEASURE
 from .logic import is_formula
 from .model import ARROW, ARROW_OF, STRENGTH_NAME, Node, Paper
 from .parts import BEGIN, END
 from .parser import ATTACK, ATTRS, BASIS, CALL, GROUNDS, ID, RULE, names, parse, strip_comment
-from .tex import ENV_OF, OURS, REFS, mask, options
+from .tex import ENV_OF, OURS, REFS, group, mask, options
 
 PREFIX = {"question": "Q", "given": "G", "assume": "A", "evidence": "E", "claim": "C", "hypothesis": "H", "rebuttal": "R", "conclusion": "K",
           "figure": "fig:", "table": "tab:", "equation": "eq:"}
@@ -243,6 +244,12 @@ class Editor:
         for n in self.paper.nodes.values():
             if n.env in OURS and n.start >= 0:
                 out.append((n.start, n.inner[0]))
+        s = self.paper.story
+        if s:
+            out += [b.tied for b in s.beats] + [a.name for a in s.asides if a.what in self.paper.nodes]
+            if s.one:
+                out += [(s.one.start + x.start(1), s.one.start + x.end(1)) for x in story.TIED.finditer(self.text[s.one.start:s.one.end])]
+            out += [(s.opts[0] + a, s.opts[0] + b) for key, _, a, b in story.pieces(self.text[s.opts[0]:s.opts[1]]) if key == "held"] if s.opts[0] >= 0 else []
         return sorted(set(out))
 
     def op_rename(self, id: str, name: str) -> str:
@@ -251,6 +258,8 @@ class Editor:
             raise EditError(f"\"{name}\" cannot be a name: use letters, digits, _ : . and -, starting with a letter")
         if name in self.paper.nodes:
             raise EditError(f"{name} is already in use")
+        s = self.paper.story
+        agreed = s is not None and story.status(self.text, s) == "agreed"
         word = re.compile(rf"\"[^\"\n]*\"|\$[^$\n]*\$|(?<=\d)\[[^\]\n]*\]|(?<![\w:.\-\\]){re.escape(id)}(?!\w|[:.\-]\w)")  # quoted names of rows, columns and files stay
         swap = lambda text: word.sub(lambda m: name if m[0] == id else m[0], text)
 
@@ -264,6 +273,8 @@ class Editor:
             if new != part:
                 self.text = self.text[:a] + new + self.text[b:]
         self._paper = None
+        if agreed:  # another name is no other sentence
+            self.story_head(seen=story.seen(self.text, self.paper.story))
         return name
 
     def op_delete_node(self, id: str) -> None:
@@ -315,12 +326,132 @@ class Editor:
                 return None
             return line
         self.each_logic(drop)
+        self.untie(id)
         for _ in range(200):  # unwrap \states{id}{text}
             s = next((s for s in self.paper.states if s.id == id), None)
             if not s:
                 break
             whole = self.text[s.start:s.end]
             self.splice(s.start, s.end, whole[whole.index("{", whole.index("}")) + 1:-1])
+
+    # ---- the story ----
+    def tale(self):
+        if self.paper.story is None:
+            raise EditError("the paper has no story yet")
+        return self.paper.story
+
+    def beat(self, n: int):
+        s = self.tale()
+        if not 1 <= n <= len(s.beats):
+            raise EditError(f"the story has no sentence {n}")
+        return s.beats[n - 1]
+
+    def story_head(self, **new: str) -> None:
+        """Set or clear options of the story, and keep the others as they are."""
+        s = self.tale()
+        now = {k: self.text[s.opts[0] + a:s.opts[0] + b] for k, _, a, b in story.pieces(self.text[s.opts[0]:s.opts[1]])} if s.opts[0] >= 0 else {}
+        now.update(new)
+        a, b = (s.opts[0] - 1, s.opts[1] + 1) if s.opts[0] >= 0 else (s.inner[0], s.inner[0])
+        self.splice(a, b, story.head(now))
+
+    def untie(self, id: str) -> None:
+        """A statement that is gone is told by no sentence. The sentences stay."""
+        s = self.paper.story
+        if s is None:
+            return
+        gone = lambda x: story.target(x)[1] == id
+        for a in reversed(s.asides):
+            if a.what == id:
+                self.cut(a.start, a.end)
+        for k in range(len(s.beats), 0, -1):
+            b = self.beat(k)
+            if any(map(gone, b.ties)):
+                self.splice(*b.tied, ", ".join(x for x in b.ties if not gone(x)))
+        one = self.tale().one
+        if one and any(map(gone, one.ties)):
+            raw = self.text[one.start:one.end]
+            for x in reversed(list(story.TIED.finditer(raw))):
+                left, end = [y for y in map(story.tie, names(x[1])) if not gone(y)], group(raw, x.end())
+                if end > 0:
+                    raw = raw[:x.start()] + (f"\\states{{{', '.join(left)}}}" + raw[x.end():end] if left else raw[x.end() + 1:end - 1]) + raw[end:]
+            self.splice(one.start, one.end, raw)
+
+    def cut(self, a: int, b: int) -> None:
+        """Take something out, with its line if nothing else stands on it."""
+        i, j = self.text.rfind("\n", 0, a) + 1, self.text.find("\n", b)
+        if j >= 0 and not self.text[i:a].strip() and not self.text[b:j].strip():
+            a, b = i, j + 1
+        self.splice(a, b, "")
+
+    def clean(self, *texts: str) -> None:
+        if any(not story.sound(x) for x in texts):
+            raise EditError("this text cannot stand in the story: its braces do not match, or it holds a command that does not belong there")
+
+    def op_story_new(self, one: Optional[dict] = None, beats: Optional[List[dict]] = None, asides: Optional[List[dict]] = None) -> None:
+        """Write the story, or put another in its place. Nobody has agreed to it yet."""
+        beats, asides, p = beats or [], asides or [], self.paper
+        self.clean(*([one["text"]] if one else []), *(x for b in beats for x in (b["text"], b.get("why") or "")), *(x for a in asides for x in (a["what"], a["reason"])))
+        block = story.written(one, beats, asides, p.story.env if p.story else "ronristory" if "story" in p.taken else "story")
+        if p.story:
+            return self.splice(p.story.start, p.story.end, block)
+        clean = mask(self.text)
+        begin, make = re.search(r"\\begin\s*\{document\}", clean), re.search(r"\\maketitle(?![a-zA-Z])", clean)
+        first = begin.end() if begin else 0
+        front = [x.start() for x in re.finditer(r"\\begin\s*\{abstract\}|\\abstract(?![a-zA-Z])", clean) if x.start() >= first]
+        self.insert_block(front[0] if front else make.end() if make and make.end() >= first else first, block)
+
+    def op_story_set(self, n: int, text: Optional[str] = None, ties: Optional[List[str]] = None, why: Optional[str] = None) -> None:
+        """Change one sentence, what it is tied to, or the reason beside it. 0 is the one sentence."""
+        self.clean(text or "", why or "")
+        if n == 0:
+            old = self.tale().one
+            ties, text = old.ties if old and ties is None else ties or [], text if text is not None else re.sub(r"^\\states\s*\{[^{}]*\}\s*\{([\s\S]*)\}$", r"\1", self.text[old.start:old.end].strip()) if old else ""
+            return self.story_head(one=("\\states{" + ", ".join(ties) + "}{" + story.safe(text) + "}" if ties else story.safe(text)) if text.strip() else "")
+        b = self.beat(n)
+        why = b.why if why is None else why
+        text = self.text[b.inner[0]:b.inner[1]] if text is None else story.safe(text)
+        self.splice(b.start, b.end, "\\beat" + (f"[why={{{story.safe(why)}}}]" if why else "") + "{" + ", ".join(b.ties if ties is None else ties) + "}{" + text + "}")
+
+    def op_story_add(self, ties: List[str], text: str = "") -> None:
+        """A new sentence where its statement stands in the text, compared with the others."""
+        p, s = self.paper, self.tale()
+        nodes = [p.nodes[i] for x in ties for i in [story.target(x)[1]] if i in p.nodes]
+        text = text or (nodes[0].text.rstrip(".。") + ("" if nodes[0].text[-1:] in "?？" else ".") if nodes else "")
+        self.clean(text)
+        at = min((n.start for n in nodes if n.start >= 0), default=len(self.text))
+        place = lambda b: min((p.nodes[i].start for x in b.ties for neg, i in [story.target(x)] if not neg and i in p.nodes and p.nodes[i].start >= 0), default=-1)
+        after = next((b for b in reversed(s.beats) if 0 <= place(b) <= at), None)
+        row = "\\beat{" + ", ".join(ties) + "}{" + story.safe(text) + "}"
+        before = s.beats[0] if s.beats else s.asides[0] if s.asides else None
+        if after or not before:
+            i = after.end if after else s.opts[1] + 1 if s.opts[0] >= 0 else s.inner[0]
+            return self.splice(i, i, "\n  " + row + ("" if after or self.text[i:i + 1] == "\n" else "\n"))
+        self.splice(before.start, before.start, row + "\n  ")
+
+    def op_story_drop(self, n: int) -> None:
+        if n == 0:
+            return self.story_head(one="")
+        b = self.beat(n)
+        self.cut(b.start, b.end)
+
+    def op_story_aside(self, what: str, reason: str) -> None:
+        s = self.tale()
+        self.clean(what, reason)
+        old = next((a for a in s.asides if a.what.lower() == what.lower()), None)
+        row = "\\aside{" + what + "}{" + story.safe(reason) + "}"
+        if old:
+            return self.splice(old.start, old.end, row)
+        last = (s.asides or s.beats or [None])[-1]
+        i = last.end if last else s.opts[1] + 1 if s.opts[0] >= 0 else s.inner[0]
+        self.splice(i, i, "\n  " + row + ("" if last or self.text[i:i + 1] == "\n" else "\n"))
+
+    def op_story_agree(self, by: str = "", on: str = "", seen: str = "", held: str = "") -> None:
+        """The mark of a person. Without a name it is taken away."""
+        by = " ".join(by.split())
+        self.clean(by)
+        if by and re.search(r"[{}]", by):
+            raise EditError("a name has no braces")
+        self.story_head(agreed=by, on=on if by else "", seen=seen if by else "", held=held if by else "")
 
     # ---- logic ----
     @staticmethod

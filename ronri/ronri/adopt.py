@@ -67,7 +67,7 @@ class AdoptError(ValueError):
 # ---- finding a sentence in the source ----
 def blocked(text: str, clean: str) -> List[Tuple[int, int]]:
     """Where no statement can begin or end: formulas, floats, headings, what is marked already."""
-    out = [m.span() for m in re.finditer(r"\\begin\s*\{(figure|table|wrapfigure|wraptable|sidewaysfigure|sidewaystable|longtable|tabular\w?|equation|align|gather|multline|eqnarray|alignat|flalign|logic|verbatim|lstlisting|minted|thebibliography|abstract|hidden|tikzpicture|algorithm|algorithmic)(\*?)\}[\s\S]*?\\end\s*\{\1\2\}|(?<!\\)\\\[[\s\S]*?(?<!\\)\\\]|(?<!\\)\$\$[\s\S]*?\$\$", clean)]
+    out = [m.span() for m in re.finditer(r"\\begin\s*\{(figure|table|wrapfigure|wraptable|sidewaysfigure|sidewaystable|longtable|tabular\w?|equation|align|gather|multline|eqnarray|alignat|flalign|logic|ronristory|story|verbatim|lstlisting|minted|thebibliography|abstract|hidden|tikzpicture|algorithm|algorithmic)(\*?)\}[\s\S]*?\\end\s*\{\1\2\}|(?<!\\)\\\[[\s\S]*?(?<!\\)\\\]|(?<!\\)\$\$[\s\S]*?\$\$", clean)]
     own = "|".join(OURS)
     out += [m.span() for m in re.finditer(rf"\\begin\s*\{{({own})\}}[\s\S]*?\\end\s*\{{\1\}}", clean)]
     for m in re.finditer(r"\\(?:chapter|section|subsection|subsubsection|paragraph|subparagraph|title|author|date|thanks|footnote|caption|abstract|keywords|affiliation|address|email|institute)\*?\s*(?:\[[^\]]*\]\s*)?(?=\{)", clean):

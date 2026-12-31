@@ -206,7 +206,7 @@ fn sign(word: &str) -> Option<&'static str> {
     })
 }
 /// What a reader sees, and where each character of it stands in the source.
-fn bare(text: &[char], start: usize, end: usize) -> (Vec<char>, Vec<usize>) {
+pub fn bare(text: &[char], start: usize, end: usize) -> (Vec<char>, Vec<usize>) {
     let (mut out, mut at) = (vec![], vec![]);
     let mut k = start;
     let text = &text[..end];

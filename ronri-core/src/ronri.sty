@@ -11,9 +11,15 @@
 %   \begin{hidden} ... \end{hidden}           or  \begin{hidden}[Said in its place.]
 %   \hide{a few words}                        or  \hide[said in their place]{a few words}
 %
+% The story of the paper, in one sentence and then in five to seven. It is kept here and never printed:
+%
+%   \begin{story}[one={\states{K1}{...}}]
+%     \beat{Q1}{...}   \beat{C1, C2}{...}   \aside{Methods}{Only how it was done.}
+%   \end{story}
+%
 % With \usepackage[full]{ronri} the hidden parts are printed, with [show] the names of the statements.
 \NeedsTeXFormat{LaTeX2e}
-\ProvidesPackage{ronri}[2026/12/28 v0.5 arguments as code]
+\ProvidesPackage{ronri}[2026/12/31 v0.6 arguments as code]
 \RequirePackage{verbatim}
 \newif\ifronri@show
 \newif\ifronri@full
@@ -39,7 +45,10 @@
   {\PackageInfo{ronri}{`#1' is already defined; label it to use it in logic, or write ronri#1}}}
 \AtBeginDocument{%
   \ronri@env{question}\ronri@env{given}\ronri@env{assumption}\ronri@env{evidence}%
-  \ronri@env{claim}\ronri@env{hypothesis}\ronri@env{rebuttal}\ronri@env{conclusion}}
+  \ronri@env{claim}\ronri@env{hypothesis}\ronri@env{rebuttal}\ronri@env{conclusion}%
+  \ronri@tale{ronristory}\ronri@tale{story}}
+\newcommand\ronri@tale[1]{\@ifundefined{#1}{\newenvironment{#1}{\comment}{\endcomment}}%
+  {\PackageInfo{ronri}{`#1' is already defined; write ronristory for the story}}}
 \newenvironment{logic}{\comment}{\endcomment}
 % a hidden passage is skipped unread, so that it changes no counter; [ has to follow \begin{hidden} directly
 \newenvironment{hidden}{\begingroup\ifronri@full\else\let\do\@makeother\dospecials\catcode`\^^M\active\fi\futurelet\ronri@next\ronri@peek}%

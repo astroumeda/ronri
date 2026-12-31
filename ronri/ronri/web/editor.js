@@ -3,7 +3,7 @@
 const ENV = {question: 'question', given: 'given', assumption: 'assume', evidence: 'evidence', claim: 'claim', hypothesis: 'hypothesis', rebuttal: 'rebuttal', conclusion: 'conclusion', figure: 'figure', table: 'table', equation: 'equation', align: 'equation', gather: 'equation'};
 const esc = t => t.replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
 const LOGIC = /(#.*|(?<!\\)%.*)|("[^"]*")|(\.\.\.|<[=\-~]>|[=\-~]>|-x(?=\s)|[∧=<>+*/])|((?<![\w:.\-])(?:lambda|from|import|def|class|assert|if|elif|else|for|in|pass|xor|nor|nand|iff|one_of|exclusive|equivalent|code|run|basis|unit(?=\s)|true|false|when|return|as|and|or|not)(?![\w:.\-]))|([\p{L}_](?:[\p{L}\p{N}_:.\-]*[\p{L}\p{N}_])?)|(\d+(?:\.\d+)?)/gu;
-const TEX = /(%.*)|\\(begin|end)(\s*\{)([^{}]*)(\})(\[(?:[^\[\]]|\[[^\]]*\])*\])?(?:(\{)([^{}]*)(\}))?|\\(states|label|(?:[cC]|auto|name|eq|page)?ref)(\s*\{)([^{}]*)(\})|\\(val)(\s*\{)([^{}]*)(\})|(\\(?:sub)*section\*?|\\title|\\chapter)|(\\[a-zA-Z@]+\*?|\\.)|(\$[^$]*\$)|([{}])/g;
+const TEX = /(%.*)|\\(begin|end)(\s*\{)([^{}]*)(\})(\[(?:[^\[\]]|\[[^\]]*\])*\])?(?:(\{)([^{}]*)(\}))?|\\(states|beat(?:\[(?:[^\[\]{}]|\{[^{}]*\})*\])?|label|(?:[cC]|auto|name|eq|page)?ref)(\s*\{)([^{}]*)(\})|\\(val)(\s*\{)([^{}]*)(\})|(\\(?:sub)*section\*?|\\title|\\chapter)|(\\[a-zA-Z@]+\*?|\\.)|(\$[^$]*\$)|([{}])/g;
 
 class CodeEditor {
   constructor(host, on) {
@@ -47,7 +47,7 @@ class CodeEditor {
       if (m[1]) out += g('cm', m[1]);
       else if (m[2]) {
         const k = ENV[m[4].replace('*', '')], own = k && m[2] === 'begin' && m[8] !== undefined;
-        out += g('kw', '\\' + m[2]) + esc(m[3]) + (k ? `<span class="en" style="--c:var(--${k})">${esc(m[4])}</span>` : g(m[4] === 'logic' ? 'ar' : 'en0', m[4])) + esc(m[5]) + (m[6] ? (own ? '[' + this.logic(m[6].slice(1, -1)) + ']' : esc(m[6])) : '') + (m[7] ? esc(m[7]) + (own ? this.name(m[8]) : esc(m[8])) + esc(m[9]) : '');
+        out += g('kw', '\\' + m[2]) + esc(m[3]) + (k ? `<span class="en" style="--c:var(--${k})">${esc(m[4])}</span>` : g(m[4] === 'logic' || /^(ronri)?story$/.test(m[4]) ? 'ar' : 'en0', m[4])) + esc(m[5]) + (m[6] ? (own ? '[' + this.logic(m[6].slice(1, -1)) + ']' : esc(m[6])) : '') + (m[7] ? esc(m[7]) + (own ? this.name(m[8]) : esc(m[8])) + esc(m[9]) : '');
       } else if (m[10]) out += g('kw', '\\' + m[10]) + esc(m[11]) + this.names(m[12]) + esc(m[13]);
       else if (m[14]) out += g('kw', '\\val') + esc(m[15]) + this.logic(m[16]) + esc(m[17]);
       else if (m[18]) out += g('se', m[18]); else if (m[19]) out += g('co', m[19]); else if (m[20]) out += g('ma', m[20]); else out += g('br', m[21]);

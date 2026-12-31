@@ -79,22 +79,48 @@ pub fn conflict() -> &'static Re {
     re!(r"^<{7}(?: (.*))?\n([\s\S]*?)(?:^\|{7}[^\n]*\n[\s\S]*?)?^={7}\n([\s\S]*?)^>{7}(?: (.*))?(?:\n|\Z)", "m")
 }
 
+/// A class or a preamble may have a story of its own, which is a part of the text.
+pub fn ours_story(text: &[char], env: &str, inner: &[char]) -> bool {
+    env != "story"
+        || (inner.iter().all(|c| is_space(*c)) || re!(r"\\(?:beat|aside)(?![a-zA-Z])|\A\s*\[\s*(?:one|agreed)\s*=").find(inner, 0).is_some())
+            && re!(r"\\(?:(?:sp)?newtheorem|declaretheorem|newenvironment|NewDocumentEnvironment)\*?\s*(?:\[[^\]]*\])?\s*\{story\}").find(text, 0).is_none()
+}
+
+/// The masked text with the sentences of the story in it.
+pub fn opened(p: &Paper) -> Vec<char> {
+    let t = ch(&p.text);
+    let mut m = mask(&t);
+    for b in p.story.iter().flat_map(|s| s.all()) {
+        m[b.inner.0..b.inner.1].copy_from_slice(&mask(&t[b.inner.0..b.inner.1]));
+    }
+    m
+}
+
 /// The same length, with comments, verbatim material and logic blanked out.
 pub fn mask(text: &[char]) -> Vec<char> {
-    let skip = re!(r"\\begin\{(verbatim\*?|Verbatim|lstlisting|minted|comment|logic)\}([\s\S]*?)\\end\{\1\}|\\verb\*?([^\sa-zA-Z*])[^\n]*?\3|\\[\s\S]|%[^\n]*");
-    let mut out = text.to_vec();
-    for m in skip.all(text, 0) {
-        let blank = if m.has(1) {
-            m.span(2)
-        } else if m.has(3) || text[m.start()] == '%' {
-            m.span(0)
-        } else {
-            None
-        };
-        if let Some((a, b)) = blank {
-            out[a..b].iter_mut().filter(|c| **c != '\n').for_each(|c| *c = ' ');
+    fn hide(text: &[char], from: usize, to: usize, out: &mut [char]) {
+        let skip = re!(r"\\begin\{(verbatim\*?|Verbatim|lstlisting|minted|comment|logic|ronristory|story)\}([\s\S]*?)\\end\{\1\}|\\verb\*?([^\sa-zA-Z*])[^\n]*?\3|\\[\s\S]|%[^\n]*");
+        let part = &text[from..to];
+        for m in skip.all(part, 0) {
+            let blank = if m.has(1) {
+                let (a, b) = m.span(2).unwrap();
+                if m.s(1) == "story" && !ours_story(text, "story", &part[a..b]) {
+                    hide(text, from + a, from + b, out);
+                    continue;
+                }
+                Some((a, b))
+            } else if m.has(3) || part[m.start()] == '%' {
+                m.span(0)
+            } else {
+                None
+            };
+            if let Some((a, b)) = blank {
+                out[from + a..from + b].iter_mut().filter(|c| **c != '\n').for_each(|c| *c = ' ');
+            }
         }
     }
+    let mut out = text.to_vec();
+    hide(text, 0, text.len(), &mut out);
     out
 }
 
@@ -208,12 +234,12 @@ struct Env {
 }
 
 pub struct TexReader<'d> {
-    r: Reader<'d>,
-    t: Vec<char>,
-    m: Vec<char>,
+    pub r: Reader<'d>,
+    pub t: Vec<char>,
+    pub m: Vec<char>,
     lines: Vec<usize>,
-    head: usize,
-    stop: usize,
+    pub head: usize,
+    pub stop: usize,
     theorem: HashMap<String, (&'static str, String)>,
 }
 
@@ -258,13 +284,14 @@ impl<'d> TexReader<'d> {
             self.r.error("parts", msg, line, &["undo the change, or restore the two lines that mark this file"]);
         }
         self.scan();
+        crate::story::read(&mut self);
         self.logic_blocks();
         self.r.resolve();
         self.r.p.nodes.sort_by_key(|n| (n.start < 0, n.start));
         self.r.p
     }
 
-    fn at(&self, i: usize) -> usize {
+    pub fn at(&self, i: usize) -> usize {
         self.lines.partition_point(|&x| x <= i)
     }
     fn cut(t: &[char], (a, b): Span) -> String {
@@ -276,7 +303,7 @@ impl<'d> TexReader<'d> {
     }
 
     /// Span of the content of the bracket group that starts at or right after i.
-    fn arg(&self, i: usize, open: char, shut: char) -> Option<Span> {
+    pub fn arg(&self, i: usize, open: char, shut: char) -> Option<Span> {
         let i = i + self.m[i.min(self.m.len())..].iter().take_while(|c| matches!(c, ' ' | '\t' | '\n')).count();
         if self.m.get(i) != Some(&open) {
             return None;
@@ -302,6 +329,19 @@ impl<'d> TexReader<'d> {
         };
         let (id, text) = (strip(&Self::cut(&self.t, a)).to_string(), plain(&Self::cut(&self.m, b)));
         self.r.p.states.push(State { id, text, line, start: i as isize, end: b.1 + 1, section, abstract_, hidden: false, title: false });
+    }
+
+    /// \val at i, whose arguments begin at k.
+    pub fn value(&mut self, i: usize, k: usize) {
+        let line = self.at(i);
+        let a = self.braces(k);
+        let (Some(a), Some(b)) = (a, a.and_then(|a| self.braces(a.1 as usize + 1))) else {
+            return self.r.error("latex", "\\val takes two arguments: \\val{expression}{number}", line, &[]);
+        };
+        let (expr, text) = (strip(&Self::cut(&self.t, a)).to_string(), strip(&Self::cut(&self.t, b)).to_string());
+        let source = re!(r"cite\s*=(?!=)\s*(.*)", "s").full(&expr).map(|m| strip(&m.s(1)).to_string());
+        let to = if source.is_some() || expr.is_empty() { &mut self.r.p.free } else { &mut self.r.p.values };
+        to.push(Value { line, expr: source.unwrap_or(expr), text, start: b.0, end: b.1 });
     }
 
     fn scan(&mut self) {
@@ -392,9 +432,8 @@ impl<'d> TexReader<'d> {
             } else if x.has(5) {
                 let what = x.s(5);
                 let one = self.braces(x.end());
-                let two = one.and_then(|a| self.braces(a.1 as usize + 1));
-                match (what.as_str(), one, two) {
-                    ("label", ..) => {
+                match what.as_str() {
+                    "label" => {
                         let name = strip(&Self::cut(&self.t, one.unwrap_or(NONE))).to_string();
                         if let Some((l, _)) = labels.get(&name) {
                             self.r.error("duplicate", format!("the label {name} is already used on line {l}"), line, &[]);
@@ -406,13 +445,9 @@ impl<'d> TexReader<'d> {
                             }
                         }
                     }
-                    ("states", ..) => self.state(i, x.end(), here, stack.iter().any(|e| e.env == "abstract")),
-                    ("val", Some(a), Some(b)) => {
-                        let (expr, text) = (strip(&Self::cut(&self.t, a)).to_string(), strip(&Self::cut(&self.t, b)).to_string());
-                        self.r.p.values.push(Value { line, expr, text, start: b.0, end: b.1 });
-                    }
-                    ("val", ..) => self.r.error("latex", "\\val takes two arguments: \\val{expression}{number}", line, &[]),
-                    ("abstract", ..) => {
+                    "states" => self.state(i, x.end(), here, stack.iter().any(|e| e.env == "abstract")),
+                    "val" => self.value(i, x.end()),
+                    "abstract" => {
                         let (a, b) = one.unwrap_or(NONE);
                         self.r.p.abstract_ = Some((a, b, line));
                     }

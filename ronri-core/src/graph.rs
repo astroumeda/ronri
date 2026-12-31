@@ -2,7 +2,7 @@
 use crate::check::Checker;
 use crate::json::Json;
 use crate::logic::Form;
-use crate::model::Rule;
+use crate::model::{Node, Rule};
 use crate::text::ch;
 use crate::re;
 use std::collections::{HashMap, HashSet};
@@ -11,7 +11,7 @@ use std::rc::Rc;
 const W: f64 = 208.0;
 const GAPX: f64 = 28.0;
 const GAPY: f64 = 74.0;
-const LINE: i64 = 19;
+pub const LINE: i64 = 19;
 
 type Point = (f64, f64);
 
@@ -24,7 +24,7 @@ pub struct Layout {
 }
 
 /// How much room a text takes; characters of East Asian scripts count twice.
-fn room(t: &str) -> i64 {
+pub fn room(t: &str) -> i64 {
     let t = re!(r"\\[a-zA-Z]+").sub(&re!(r"[${}]").sub(t, ""), "x");
     t.chars().map(|c| if c as u32 > 0x2E80 { 2 } else { 1 }).sum()
 }
@@ -38,8 +38,23 @@ fn curve(pts: &[Point]) -> String {
     d
 }
 
-pub fn layout(c: &Checker, extra: impl Fn(&str) -> i64, per_line: i64) -> Layout {
-    let names: Vec<&str> = c.nodes.keys().map(|x| x.as_str()).collect();
+/// What is drawn: the whole map, or one with stand-ins for what it hides.
+pub struct View {
+    pub nodes: Vec<Rc<Node>>,
+    pub rules: Vec<Rc<Rule>>,
+    /// from, to, line
+    pub attacks: Vec<(String, String, usize)>,
+    pub cycles: Vec<Vec<String>>,
+}
+impl View {
+    pub fn whole(c: &Checker) -> View {
+        let attacks = c.paper.attacks.iter().map(|a| (a.src.clone(), a.dst.clone(), a.line)).collect();
+        View { nodes: c.nodes.values().cloned().collect(), rules: c.rules.clone(), attacks, cycles: c.cycles.clone() }
+    }
+}
+
+pub fn layout(c: &Checker, view: &View, extra: impl Fn(&str) -> i64, per_line: i64) -> Layout {
+    let names: Vec<&str> = view.nodes.iter().map(|x| x.id.as_str()).collect();
     let index: HashMap<&str, usize> = names.iter().enumerate().map(|(i, n)| (*n, i)).collect();
     let n = names.len();
     // upper, lower, kind
@@ -49,11 +64,11 @@ pub fn layout(c: &Checker, extra: impl Fn(&str) -> i64, per_line: i64) -> Layout
             links.push((a, b, kind));
         }
     };
-    for r in &c.rules {
+    for r in &view.rules {
         r.premises.iter().for_each(|p| link(p, &r.target, "support"));
     }
-    c.paper.attacks.iter().for_each(|a| link(&a.dst, &a.src, "attack")); // a rebuttal sits below what it attacks
-    let lines: HashMap<(usize, usize), usize> = c.paper.attacks.iter().filter_map(|a| Some(((*index.get(a.dst.as_str())?, *index.get(a.src.as_str())?), a.line))).collect();
+    view.attacks.iter().for_each(|a| link(&a.1, &a.0, "attack")); // a rebuttal sits below what it attacks
+    let lines: HashMap<(usize, usize), usize> = view.attacks.iter().filter_map(|a| Some(((*index.get(a.1.as_str())?, *index.get(a.0.as_str())?), a.2))).collect();
     let joined: HashSet<(usize, usize)> = links.iter().flat_map(|l| [(l.0, l.1), (l.1, l.0)]).collect();
     for (name, f) in c.paper.formulas.iter() {
         // a formula hangs together with the statements it is about
@@ -64,15 +79,15 @@ pub fn layout(c: &Checker, extra: impl Fn(&str) -> i64, per_line: i64) -> Layout
                 continue;
             }
             let free = *op == "not"
-                || c.opposite(&part).is_none_or(|o| {
-                    !joined.contains(&(index[o.as_str()], me)) && !c.rules.iter().any(|r| r.premises.contains(name) && r.premises.contains(&o))
+                || c.opposite(&part).filter(|o| index.contains_key(o.as_str())).is_none_or(|o| {
+                    !joined.contains(&(index[o.as_str()], me)) && !view.rules.iter().any(|r| r.premises.contains(name) && r.premises.contains(&o))
                 });
             if free {
                 links.push((p, me, "member"));
             }
         }
     }
-    for k in c.nodes.values() {
+    for k in &view.nodes {
         for q in k.attrs.get("answers").into_iter().flatten() {
             if let (Some(&a), Some(&b)) = (index.get(k.id.as_str()), index.get(q.as_str())) {
                 links.push((a, b, "answers"));
@@ -210,7 +225,7 @@ pub fn layout(c: &Checker, extra: impl Fn(&str) -> i64, per_line: i64) -> Layout
     }
     let shift = layers.iter().flatten().map(|&i| x[i] - width(i) / 2.0).reduce(f64::min).unwrap_or(0.0) - 40.0;
     let tall_of = |i: usize| {
-        let node = c.nodes.get(names[i]).unwrap();
+        let node = &view.nodes[i];
         if node.kind == "formula" {
             return 32.0;
         }
@@ -252,11 +267,11 @@ pub fn layout(c: &Checker, extra: impl Fn(&str) -> i64, per_line: i64) -> Layout
         let (out, m1, m2) = (x1.max(x2) + 46.0, ay + ah / 2.0, by + bh / 2.0);
         format!("M{x1:.1},{m1:.1} C{out:.1},{m1:.1} {out:.1},{m2:.1} {x2:.1},{m2:.1}")
     };
-    let loops: HashSet<(&str, &str)> = c.cycles.iter().flat_map(|path| (0..path.len()).map(move |i| (path[i].as_str(), path[(i + 1) % path.len()].as_str()))).collect();
+    let loops: HashSet<(&str, &str)> = view.cycles.iter().flat_map(|path| (0..path.len()).map(move |i| (path[i].as_str(), path[(i + 1) % path.len()].as_str()))).collect();
     let mut edges = vec![];
     let mut into: Vec<(usize, Vec<(usize, &Rc<Rule>)>)> = vec![];
     let mut which: HashMap<usize, usize> = HashMap::new();
-    for (k, r) in c.rules.iter().enumerate().filter(|x| !x.1.premises.is_empty()) {
+    for (k, r) in view.rules.iter().enumerate().filter(|x| !x.1.premises.is_empty()) {
         let Some(&t) = index.get(r.target.as_str()) else { continue };
         let at = *which.entry(t).or_insert_with(|| {
             into.push((t, vec![]));

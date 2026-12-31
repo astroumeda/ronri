@@ -163,6 +163,47 @@ class Hidden:
 
 
 @dataclass
+class Beat:
+    """A sentence of the story, and the statements it tells."""
+    ties: List[str]              # C1, or  not H2  for a hypothesis that is excluded
+    text: str
+    line: int
+    start: int
+    end: int
+    inner: Tuple[int, int]       # span of the sentence
+    tied: Tuple[int, int]        # span of the names
+    why: str = ""                # why it is out of order, or tied to nothing
+
+
+@dataclass
+class Aside:
+    """A section, a question or a conclusion that the story can do without."""
+    what: str
+    reason: str
+    line: int
+    start: int
+    end: int
+    name: Tuple[int, int]        # span of what
+
+
+@dataclass
+class Story:
+    start: int
+    end: int
+    line: int
+    inner: Tuple[int, int]       # everything between begin and end
+    env: str
+    opts: Tuple[int, int] = (-1, -1)
+    one: Optional[Beat] = None   # the whole paper in one sentence
+    beats: List[Beat] = field(default_factory=list)
+    asides: List[Aside] = field(default_factory=list)
+    agreed: str = ""             # the person who agreed, when, to which sentences, and how the statements stood then
+    on: str = ""
+    seen: str = ""
+    held: str = ""
+
+
+@dataclass
 class Diag:
     level: str  # error / warning
     code: str
@@ -206,6 +247,7 @@ class Paper:
     abstract: Optional[Tuple[int, int, int]] = None        # start, end, line
     loose: List[Tuple[int, str, int, int]] = field(default_factory=list)  # sentences of the abstract tied to nothing: line, text, span
     values: List[Tuple[int, str, str, int, int]] = field(default_factory=list)  # \val: line, expression, printed text and its span
+    free: List[Tuple[int, str, str, int, int]] = field(default_factory=list)  # \val{}{24}, \val{cite=key}{12}: line, key or "", printed text and its span
     asserts: List[Tuple[int, str]] = field(default_factory=list)
     programs: Dict[str, Program] = field(default_factory=dict)
     matches: Dict[str, str] = field(default_factory=dict)  # table -> the assertion that compares it with a program
@@ -214,6 +256,7 @@ class Paper:
     extern: Dict[str, str] = field(default_factory=dict)   # wording of imported assumptions
     mentioned: set = field(default_factory=set)            # names on lines that already have an error
     hides: List[Hidden] = field(default_factory=list)
+    story: Optional[Story] = None
     lost: List[Tuple[int, str]] = field(default_factory=list)  # references of the printed text to something hidden: line, label
     full: bool = False                                     # the source itself asks for the hidden parts to be printed
     units: Units = field(default_factory=Units)

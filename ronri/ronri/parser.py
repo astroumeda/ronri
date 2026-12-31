@@ -543,8 +543,9 @@ class Reader:
             for key in ("answers", "negates"):
                 good = [x for x in n.attrs.get(key, []) if known(x, n.line)]
                 for x in list(good):
-                    if key == "answers" and nodes[x].kind != "question":
-                        self.error("type", f"answers= takes a question, but {x} is {KINDS[nodes[x].kind]}", n.line)
+                    kind = nodes[x].kind if x in nodes else "formula"
+                    if key == "answers" and kind != "question":
+                        self.error("type", f"answers= takes a question, but {x} is {KINDS[kind]}", n.line)
                         good.remove(x)
                 if key in n.attrs:
                     n.attrs[key] = good

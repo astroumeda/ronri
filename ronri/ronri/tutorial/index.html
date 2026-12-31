@@ -30,7 +30,7 @@ footer{color:var(--sub);font-size:13px;border-top:1px solid var(--line);margin-t
 </head>
 <body>
 <div class="page">
-<nav aria-label="Contents"><b>Contents</b><div><a href="#tour">1. Find your way around</a><a href="#look">2. Try an example</a><a href="#start">3. Start your own paper</a><a href="#code">4. Connect a program</a><a href="#table">5. Check a table against the results</a><a href="#claim">6. Give a claim a test</a><a href="#rebuttal">7. Deal with an objection</a><a href="#judge">8. Record a person’s judgement</a><a href="#hide">9. Hide the details</a><a href="#change">10. When the data change</a><a href="#program">11. Use formulas, functions, classes and units</a><a href="#finish">12. Finish the paper</a><a href="#text">13. Check statistics and equations</a><a href="#existing">14. Mark up a paper you already have</a><a href="#together">15. Work in several files and with others</a><a href="#list">16. Quick reference</a></div></nav>
+<nav aria-label="Contents"><b>Contents</b><div><a href="#tour">1. Find your way around</a><a href="#look">2. Try an example</a><a href="#start">3. Start your own paper</a><a href="#code">4. Connect a program</a><a href="#table">5. Check a table against the results</a><a href="#claim">6. Give a claim a test</a><a href="#rebuttal">7. Deal with an objection</a><a href="#judge">8. Record a person’s judgement</a><a href="#hide">9. Hide the details</a><a href="#change">10. When the data change</a><a href="#program">11. Use formulas, functions, classes and units</a><a href="#finish">12. Finish the paper</a><a href="#story">13. Tell its story</a><a href="#text">14. Check statistics and equations</a><a href="#existing">15. Mark up a paper you already have</a><a href="#together">16. Work in several files and with others</a><a href="#list">17. Quick reference</a></div></nav>
 <main>
 <h1>Ronri Tutorial</h1>
 <p class="lead">You will write one short paper from start to finish. It reports an imaginary experiment on whether coffee speeds up mental arithmetic, with numbers made up for practice.</p>
@@ -199,7 +199,7 @@ Both groups rested for five minutes beforehand.</code></pre></div>
 <li>The “7 seconds” in the text is out of date</li>
 <li>The “54.5” in the table is out of date</li>
 </ul>
-<p>The conclusion K1 has lost its support and is undecided. You now know every place that needs attention. When you have seen enough, put the old line back and click <b>Run</b> again.</p>
+<p>The conclusion K1 has lost its support and is undecided. You now know every place that needs attention. <b>Numbers</b> also lists what the last run changed, from which value to which, and where each result occurs. Below that it lists the numbers of the text that are tied to no result. When you have seen enough, put the old line back and click <b>Run</b> again.</p>
 
 <h2 id="program"><span>11</span>Use formulas, functions, classes and units</h2>
 <p>From here on it gets more advanced. Open the example <b>fall</b>, an experiment with falling coffee filters. If it is not in your list, click <b>Add Examples</b> on the first screen. The paper decides between two hypotheses: that drag is proportional to speed (H1), or to the square of speed (H2).</p>
@@ -237,7 +237,7 @@ Both groups rested for five minutes beforehand.</code></pre></div>
 <li>In the second line, <code>3[m]</code> means 3 metres. Change it to <code>3[s]</code> and you get a <code>unit</code> error, because the units inside <code>exp</code> have to cancel out.</li>
 </ul>
 <p>Tables give their units in their headings, such as <code>Time (ms)</code>. Units of the same kind, such as seconds and milliseconds, are converted automatically. This also applies to numbers in the text: if a program reports 240 seconds, you can write “4.0 min”.</p>
-<p>Values whose unit is unknown are not checked. For the symbols in equations, see <a href="#text">section 13</a>.</p>
+<p>Values whose unit is unknown are not checked. For the symbols in equations, see <a href="#text">section 14</a>.</p>
 
 <h2 id="finish"><span>12</span>Finish the paper</h2>
 <ul>
@@ -322,7 +322,30 @@ Coffee appears to speed up mental arithmetic.
 \end{document}</code></pre></div>
 </details>
 
-<h2 id="text"><span>13</span>Check statistics and equations</h2>
+<h2 id="story"><span>13</span>Tell its story</h2>
+<p>Readers keep a paper as a few sentences. You can write these down beside the paper and let Ronri compare them with it. They stay in the source and are not printed.</p>
+<ol>
+<li>Choose <b>Problems</b>. Under <b>What the Paper Says</b>, click <b>Write a Story…</b>.</li>
+<li>Write the paper in one sentence, then in a few more. Five to seven are easy to remember; this small paper needs only three. Below each sentence are the names of the statements it tells.</li>
+<li>Under <b>Not in the Story</b>, name what the story can do without, with the reason. Then click <b>Put It into the Paper</b>.</li>
+</ol>
+<div class="block"><pre><code id="tale">\begin{story}[one={\states{K1}{Coffee seems to speed up mental arithmetic.}}]
+  \beat{Q1}{Does coffee speed up mental arithmetic?}
+  \beat{C1}{Those who drank it finished sooner.}
+  \beat{K1}{So coffee appears to help, if the groups were equally good.}
+  \aside{Methods}{It only says how the study was done.}
+\end{story}</code></pre></div>
+<p>If a sentence is tied to nothing, says more than its claim, or comes in another order than in the text, <b>Problems</b> tells you. The same happens when new data take the ground from under it. Either change something, or write the reason for the difference.</p>
+<p>Instead of starting from the words of the paper, you can ask Claude for a draft, or paste a reply from any assistant. Whoever wrote it, the story is marked <b>Draft</b> until you click <b>Agree…</b>. When a sentence changes later, your agreement no longer counts.</p>
+<h3>See the paper from further away</h3>
+<p>Above the map, choose how much it shows: <b>Sentence</b>, <b>Story</b>, <b>Claims</b> or <b>All</b>. The + on a box opens only that box. What you select stays selected when you change the level, so you can follow one sentence down to its data and back.</p>
+<figure class="part"><img src="27-story.jpg" alt="The story of the coffee paper on the map, with the second sentence opened" width="536" height="384" loading="lazy"></figure>
+<p>Nothing looks better from further away. An arrow that passes through hidden boxes is as strong as the whole way, and if something is wrong inside a box, its edge shows how many problems there are.</p>
+<h3>Ask what would happen without it</h3>
+<p>On the map, click the assumption <code>A1</code> and then <b>Set Aside</b>. The map shows that C1 and K1 would be undecided, and which sentences of the story would have to change. The text stays as it is. Click × to put A1 back. Under <b>Problems</b>, <b>Set Each Aside in Turn</b> does this for everything the conclusions stand on, and lists first what nothing in the paper checks.</p>
+<p><strong>Note:</strong> Ronri compares names, order and strength. It cannot tell whether your story is a good one, or whether a sentence means the same as its claim. “No difference was found” does not say that either.</p>
+
+<h2 id="text"><span>14</span>Check statistics and equations</h2>
 <h3>Statistics</h3>
 <p>If a sentence gives a test together with its p value, Ronri computes the p value again. The example <b>plain</b> contains a mistake. Open it, and then open <b>Problems</b>.</p>
 <div class="block"><pre><code id="stat">Reaction times did not differ, $t(38) = 1.32$, $p = .32$.</code></pre></div>
@@ -335,7 +358,7 @@ Coffee appears to speed up mental arithmetic.
 <p>Find <code>T &amp;= 2\pi\sqrt{\frac{\ell}{g}}</code> and swap <code>\ell</code> and <code>g</code>. You get a <code>unit</code> warning, because the right side is now in 1/s. Undo the change with <kbd>⌘Z</kbd>.</p>
 <p>Ronri also warns you about a symbol that the text never explains. Symbols without a unit are not checked for units, and an equation that Ronri cannot read is reported as not checked.</p>
 
-<h2 id="existing"><span>14</span>Mark up a paper you already have</h2>
+<h2 id="existing"><span>15</span>Mark up a paper you already have</h2>
 <p>Any LaTeX paper can be opened. If it is not in your papers folder, click <b>Choose Folder…</b> on the first page and choose the folder it is in. The example <b>plain</b> is such a paper.</p>
 <ol>
 <li>Open <b>plain</b>. In the map, click <b>Mark Up This Paper…</b>.</li>
@@ -347,7 +370,7 @@ Coffee appears to speed up mental arithmetic.
 <p>The words of the paper do not change. The state before is kept in <b>Versions</b>. The map now shows the argument, and <b>Problems</b> shows what is still missing, for example a conclusion that does not admit an assumption.</p>
 <p><strong>Note:</strong> Asking an assistant sends it the whole paper. The list may be wrong, so read each sentence before you select it.</p>
 
-<h2 id="together"><span>15</span>Work in several files and with others</h2>
+<h2 id="together"><span>16</span>Work in several files and with others</h2>
 <h3>Several files</h3>
 <p>If a paper reads its sections with <code>\input{sections/methods}</code>, Ronri shows them as one text. A grey line marks where each file begins. Edit as usual, and every part is saved to its own file. Leave the grey lines as they are.</p>
 <h3>Git</h3>
@@ -356,7 +379,7 @@ Coffee appears to speed up mental arithmetic.
 <p>Under <b>Versions</b>, click <b>Add the Files</b>. This puts two files into the <code>.github</code> folder. After you commit and push them, GitHub checks the argument at every push and pull request, and warns you when a conclusion became weaker. Ronri itself never commits or pushes.</p>
 <p>Programs do not run on GitHub. Commit the <code>code.json</code> in the <code>.ronri</code> folder as well, so that their last results count.</p>
 
-<h2 id="list"><span>16</span>Quick reference</h2>
+<h2 id="list"><span>17</span>Quick reference</h2>
 <h3>Arrows</h3>
 <div class="scroll"><table>
 <tr><th>Written as</th><th>Meaning</th></tr>

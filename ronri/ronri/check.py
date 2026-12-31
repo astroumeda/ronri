@@ -13,7 +13,7 @@ import re
 from collections import deque
 from typing import Dict, FrozenSet, Iterable, List, Optional, Set, Tuple
 
-from . import formula
+from . import digits, formula, story
 from .model import (ARROW_OF, EMPIRICAL, KINDS, STRENGTH_NAME, STRICT, Diag, Grade, Node,
                     Paper, Rule)
 from .logic import Formulas, atoms
@@ -54,6 +54,7 @@ class Result(Verdicts, Formulas):
     def __init__(self, paper: Paper):
         self.paper = paper
         self.nodes = paper.nodes
+        self.first = dict(paper.nodes)  # before formulas that turn out to be of no use are taken away
         self.diags: List[Diag] = list(paper.diags)
         self.rules: List[Rule] = list(paper.rules)
         self.grades: Dict[str, List[Grade]] = {}
@@ -62,6 +63,8 @@ class Result(Verdicts, Formulas):
         self.cycles: List[List[str]] = []
         self.open_rebuttals: Set[str] = set()
         self.conceded: Dict[str, List[str]] = {}
+        self.changed: Optional[List[dict]] = None  # what the last run changed; see digits.py
+        self.tale = None  # how the story differs from the paper; see story.py
 
     # ---- helpers ----
     def error(self, code, msg, line=0, notes=(), nodes=()):
@@ -344,12 +347,21 @@ class Result(Verdicts, Formulas):
                 return True
         return False
 
+    def mere(self, nid: str) -> str:
+        """conjecture, left open or excluded, if a statement is no more than that."""
+        n = self.nodes[nid]
+        how = self.standing(nid) if nid not in self.chosen or n.kind == "hypothesis" and self.truth[nid].value == "false" else "conjecture" if min(n.strength or 3, self.chosen[nid][0]) == 1 else ""
+        return how if how in ("conjecture", "left open", "excluded") else ""
+
+    @staticmethod
+    def hedged(text: str) -> bool:
+        return HEDGE.search(text.strip()) is not None
+
     def check_title(self, nid: str, line: int) -> None:
         """A title that states a mere possibility has to say so. Which statement it stands for is up to the author."""
-        n, said = self.nodes[nid], self.paper.meta.get("title", "")
-        if n.kind in ("claim", "conclusion", "hypothesis") and not HEDGE.search(said.strip()):
-            how = self.standing(nid) if nid not in self.chosen or n.kind == "hypothesis" and self.truth[nid].value == "false" else "conjecture" if min(n.strength or 3, self.chosen[nid][0]) == 1 else ""
-            if how in ("conjecture", "left open", "excluded"):
+        if self.nodes[nid].kind in ("claim", "conclusion", "hypothesis") and not self.hedged(self.paper.meta.get("title", "")):
+            how = self.mere(nid)
+            if how:
                 self.warn("title", f"the title states {nid} as a fact, but it is {how}", line,
                           ["say so (may, suggests), make it a question, or let the title state what the paper concludes; a title that only names the topic needs no \\states"], [nid])
 
@@ -434,6 +446,10 @@ class Result(Verdicts, Formulas):
                 self.condition(r.when, r.line, f"the condition for {r.target}", [r.target], r.why)
         for line, expr in self.paper.asserts:
             self.condition(expr, line, "the assertion", [], self.paper.reasons.get((line, expr)) or self.paper.reasons.get(line, ""))
+        cited = digits.cited(self.paper) if any(key for _, key, *_ in self.paper.free) else set()
+        for line, key, printed, *_ in self.paper.free:
+            for k in [x.strip() for x in key.split(",") if x.strip() and x.strip() not in cited]:
+                self.warn("source", f"{printed} is said to come from {k}, but the paper does not cite {k}", line)
         for line, expr, printed, _, end in self.paper.values:
             try:
                 value, shown = evaluate(expr, self.env)
@@ -575,7 +591,8 @@ class Result(Verdicts, Formulas):
                     questions=[dict(id=q.id, text=q.text, ends=[k.id for k in ends if q.id in k.attrs.get("answers", [])]) for q in self.nodes.values() if q.kind == "question"],
                     ends=[dict(id=k.id, text=k.text, standing=self.standing(k.id), judged=self.judge(k.id)) for k in ends])
 
-    def run(self) -> "Result":
+    def argue(self) -> None:
+        """The argument alone: what holds, how firmly, and on what."""
         self.look()
         self.choose_cases()
         self.settle()
@@ -589,6 +606,9 @@ class Result(Verdicts, Formulas):
         self.compute_grades()
         self.check_strength()
         self.decide()
+
+    def run(self) -> "Result":
+        self.argue()
         self.check_contradictions()
         self.check_hypotheses()
         self.check_values()
@@ -596,9 +616,11 @@ class Result(Verdicts, Formulas):
         self.check_shape()
         if self.paper.path.endswith(".tex"):
             self.check_layout()
+            story.check(self)
             self.check_hidden()
             self.check_statistics()
             self.check_formulas()
+            digits.warn(self)
         self.diags.sort(key=lambda d: (d.level != "error", d.line or 10 ** 9))
         return self
 

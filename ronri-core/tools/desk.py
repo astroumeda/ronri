@@ -85,7 +85,8 @@ if "WAIT" in t: time.sleep(30)
 if "FAIL" in t: print(json.dumps({"type": "result", "is_error": True, "result": "not signed in"})); sys.exit(1)
 if "NONE" in t: sys.stderr.write("it broke\\n"); sys.exit(1)
 s = json.loads(a[a.index("--json-schema") + 1])
-if "items" in s["properties"]: got = {"items": [], "links": [], "abstract": [], "given": [a[1:], t]}
+if "beats" in s["properties"]: got = {"one": {"text": "Sleep matters.", "ties": ["K1"]}, "beats": [{"text": "It does.", "ties": ["C1", "Z9"]}], "asides": [], "given": [a[1:], t]}
+elif "items" in s["properties"]: got = {"items": [], "links": [], "abstract": [], "given": [a[1:], t]}
 else: got = {"summary": "args " + json.dumps([x if len(x) < 40 else len(x) for x in a[1:]]), "text": t.split("<manuscript>\\n")[1].split("</manuscript>")[0].replace("Sleep", "Rest")}
 print(json.dumps([{"type": "system"}, {"type": "result", "is_error": False, "structured_output": got}]))
 '''
@@ -173,6 +174,14 @@ def scenario(call, root, lane):
         for n in ("prog/main.tex", "prog/main.tex", "prog/venv.tex", "prog/sub/p.tex"):
             run(n)
             ask("open", name=n)
+        # another result than before stays beside the new one until the author has seen it
+        with open(os.path.join(root, "prog/a_lines.py"), "w", newline="") as f:
+            f.write("print('mean speed = 7.1'); print('n: 13'); print('gone = 0')\n")
+        t = read("prog/main.tex"); call("save", dict(name="prog/main.tex", text=t.replace("Speed was", "It was 6.6 and 12 of them, 1,234,567. Speed was"), base="force"))
+        for _ in range(2):
+            run("prog/main.tex"); ask("numbers", name="prog/main.tex", text=read("prog/main.tex"))
+        log.append(("kept", {k: v.get("before") for k, v in json.loads(disk("prog/.ronri/main/code.json")).items()}))
+        ask("numbers_seen", name="prog/main.tex", text=read("prog/main.tex")); ask("numbers", name="prog/main.tex", text=read("prog/main.tex")); ask("numbers_seen", name="prog/main.tex", text=t)
         for t in (read("prog/main.tex").replace("two words", "three words"), read("prog/venv.tex")):
             ask("run", name="prog/main.tex", text=t)
         t, got = read("prog/slow.tex"), []
@@ -207,8 +216,8 @@ def scenario(call, root, lane):
     if lane == "claude":
         t, n = read("sleep.tex"), "sleep.tex"
         ask("claude", lambda x: x["cli"])
-        ask("ask", name=n, text=t, instruction="Be brief", focus=["C1"], how="copy"); ask("adopt_ask", name="plain.tex", text=read("plain.tex"), how="copy"); ask("ask", name=n, text=t, instruction=" ", focus=[], how="cli")
-        for what, name, more in (("ask", n, dict(instruction="Do it", focus=[])), ("ask", n, dict(instruction="FAIL", focus=[])), ("ask", n, dict(instruction="NONE", focus=[])), ("ask", n, dict(instruction="WAIT", focus=[])), ("adopt_ask", "plain.tex", {})):
+        ask("ask", name=n, text=t, instruction="Be brief", focus=["C1"], how="copy"); ask("adopt_ask", name="plain.tex", text=read("plain.tex"), how="copy"); ask("ask", name=n, text=t, instruction=" ", focus=[], how="cli"); ask("story_ask", name=n, text=t, how="copy"); ask("story_ask", name="plain.tex", text=read("plain.tex"), how="cli"); ask("story", name=n, text=t)
+        for what, name, more in (("ask", n, dict(instruction="Do it", focus=[])), ("ask", n, dict(instruction="FAIL", focus=[])), ("ask", n, dict(instruction="NONE", focus=[])), ("ask", n, dict(instruction="WAIT", focus=[])), ("adopt_ask", "plain.tex", {}), ("story_ask", n, {})):
             r = ask(what, lambda x: list(x), name=name, text=read(name), how="cli", **more)
             if more.get("instruction") == "WAIT":
                 time.sleep(.3); call("job", dict(name=name, id=r["job"], stop=True))
@@ -220,11 +229,12 @@ def scenario(call, root, lane):
             log.append((f"job {more}", s)); ask("job", name=name, id=r["job"])
         ask("proposals", name=n, text=t); ask("adopt", name="plain.tex", text=read("plain.tex"))
         p = call("proposals", dict(name=n, text=t))["proposals"][0]; ask("accept", name=n, id=p["id"], text=t, picks=[0]); ask("proposals", name=n, text=t)
+        ask("poll", name=n); ask("story", name=n, text=t); log.append(("draft", json.loads(disk(".ronri/sleep/story.json"))["given"])); ask("story_drop", name=n); ask("poll", name=n)
         log.append(("suggestion", json.loads(disk(".ronri/plain/suggestion.json"))["given"]))
     return log
 
 
-VARIES = {"time", "seconds", "id", "job", "suggestion", "github", "folder", "program"}
+VARIES = {"time", "seconds", "id", "job", "suggestion", "draft", "since", "github", "folder", "program"}
 
 
 def tidy(x, root, key=""):

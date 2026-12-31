@@ -13,13 +13,13 @@ use crate::revise::Comparison;
 use crate::text::*;
 use crate::truth::wording;
 use crate::view::view;
-use crate::{adopt, claude, code, re, tex};
+use crate::{adopt, claude, code, digits, levels, re, story, tex, whatif};
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 
 type Done<T> = Result<T, String>;
 pub const STYLE: &[u8] = include_bytes!("ronri.sty");
 /// What earlier versions put next to a paper.
-const OLD_STYLE: &str = "5bfd076735aa12f12faca6b90adb8b34436a6bf601b0dd65e376b6231615fcfb";
+const OLD_STYLES: &[&str] = &["5bfd076735aa12f12faca6b90adb8b34436a6bf601b0dd65e376b6231615fcfb", "acd7e9d5a4021d19a428bb966f48b0827dcfdde3d39769b32ba51ec5862b32ca"];
 const SCRIPT: &str = r#""""Results for the paper. Whatever is printed here as JSON can be used in it by name."""
 import json
 
@@ -244,7 +244,7 @@ impl<F: Store> App<F> {
     /// Put ronri.sty next to the paper, so that it also typesets without Ronri. A copy that somebody changed stays.
     pub fn style(&mut self, path: &str) -> Done<()> {
         let to = joined(&folder(path), "ronri.sty");
-        if path.ends_with(".tex") && self.files.read(&to).is_none_or(|x| sha256(&x) == OLD_STYLE) {
+        if path.ends_with(".tex") && self.files.read(&to).is_none_or(|x| OLD_STYLES.contains(&sha256(&x).as_str())) {
             self.put(&to, STYLE.to_vec())?;
         }
         Ok(())
@@ -299,14 +299,14 @@ impl<F: Store> App<F> {
     fn proposals(&self, name: &str) -> Done<Vec<Json>> {
         Ok(self.kept(&self.side(name, "proposals")?))
     }
-    /// How an ordinary paper could be marked up.
-    pub fn suggest(&mut self, name: &str, mut got: Json, source: &str) -> Done<()> {
+    /// How an ordinary paper could be marked up ("suggestion"), or a draft of its story ("story").
+    pub fn suggest(&mut self, name: &str, mut got: Json, source: &str, what: &str) -> Done<()> {
         if let Json::Obj(x) = &mut got {
             x.retain(|x| x.0 != "source" && x.0 != "id");
             x.push(("source".into(), source.into()));
             x.push(("id".into(), self.rand[..8.min(self.rand.len())].into()));
         }
-        self.put(&self.side(name, "suggestion.json")?, got.show().into_bytes())
+        self.put(&self.side(name, &format!("{what}.json"))?, got.show().into_bytes())
     }
     /// The whole path of a program that is named in a paper.
     pub fn script(&self, name: &str, file: &str) -> Done<String> {
@@ -319,6 +319,12 @@ impl<F: Store> App<F> {
     fn one(&self, name: &str, file: &str) -> Done<Json> {
         let data = self.files.read(&self.side(name, file)?).and_then(|d| String::from_utf8(d).ok());
         Ok(data.and_then(|t| Json::read(&t)).unwrap_or(Json::Null))
+    }
+
+    /// Something that is worked out from the paper as the page has it now.
+    fn checked(&self, name: &str, source: &str, f: impl FnOnce(&Checker) -> Done<Json>) -> Done<Json> {
+        let paper = parse(&self.path(name)?, Some(source), &[], &self.files).ok_or("the paper cannot be read")?;
+        f(&check(&paper, &self.files))
     }
 
     // ---- requests ----
@@ -366,7 +372,7 @@ impl<F: Store> App<F> {
                 let code = states(&paper, &self.files).iter().map(|(i, s)| (i.clone(), s.status.into())).collect();
                 let ids: Vec<Json> = self.proposals(name)?.iter().map(|p| p.get("id").clone()).collect();
                 let hint = self.one(name, "suggestion.json")?;
-                Ok(obj! {"code": Json::Obj(code), "hash": digest(&t), "proposals": ids, "request": self.one(name, "request.json")?, "suggestion": text(&hint, "id")})
+                Ok(obj! {"code": Json::Obj(code), "hash": digest(&t), "proposals": ids, "request": self.one(name, "request.json")?, "suggestion": text(&hint, "id"), "draft": text(&self.one(name, "story.json")?, "id")})
             }
             "add_file" => {
                 let file = filename(text(b, "file")).replace(' ', "-");
@@ -492,7 +498,7 @@ impl<F: Store> App<F> {
                 Ok(obj! {"prompt": adopt::request(name, source, &paper)})
             }
             "adopt_paste" => {
-                self.suggest(name, adopt::read(text(b, "reply"))?, "a pasted reply")?;
+                self.suggest(name, adopt::read(text(b, "reply"))?, "a pasted reply", "suggestion")?;
                 Ok(none())
             }
             "adopt_drop" => {
@@ -503,6 +509,34 @@ impl<F: Store> App<F> {
                 let new = adopt::adopt(&self.path(name)?, source, b.get("items"), b.get("links"), b.get("abstract"), &self.files)?;
                 self.save_version(name, source, "Before marking up (automatic)")?;
                 see(self, &new)
+            }
+            "numbers" => self.checked(name, source, |c| Ok(digits::listing(c))),
+            "numbers_seen" => {
+                let path = self.path(name)?;
+                if let Some(x) = code::forget(&path, &self.files) {
+                    self.put(&code::store(&path), x.python().into_bytes())?;
+                }
+                see(self, source)
+            }
+            "aside" => self.checked(name, source, |c| whatif::aside(c, text(b, "what"))),
+            "aside_all" => self.checked(name, source, |c| Ok(obj! {"items": whatif::all_aside(c)})),
+            "level" => self.checked(name, source, |c| {
+                let rests = |i: &str| c.nodes.get(i).is_some_and(|n| matches!(n.kind.as_str(), "claim" | "conclusion" | "hypothesis")) && c.chosen.get(i).is_some_and(|g| g.1.iter().any(|a| !a.starts_with('?')));
+                levels::chart(c, b.get("level").int().unwrap_or(0), &texts(b.get("open")), &|i| if rests(i) { 26 } else { 0 })
+            }),
+            "story" => {
+                let got = self.one(name, "story.json")?;
+                let head = obj! {"source": text(&got, "source"), "id": text(&got, "id")};
+                self.checked(name, source, |c| Ok(join_views(head, if got == Json::Null { join_views(story::start(c), obj! {"lost": 0i64}) } else { story::settle(c, &got)? })))
+            }
+            "story_ask" => self.checked(name, source, |c| Ok(obj! {"prompt": story::standalone(&story::request(name, c)?)})),
+            "story_paste" => {
+                self.suggest(name, story::reply(b.get("reply"))?, "a pasted reply", "story")?;
+                Ok(none())
+            }
+            "story_drop" => {
+                self.drop(&self.side(name, "story.json")?)?;
+                Ok(none())
             }
             "parts" => {
                 // everything the paper needs, to take it along
@@ -605,10 +639,23 @@ pub fn cautions(was: &Paper, now: &Paper) -> Vec<String> {
             out.push(format!("{i} is new {}: {}", kind_name(&n.kind).unwrap_or(""), n.text));
         }
     }
+    let free = |p: &Paper, own: bool| p.free.iter().filter(|v| v.expr.is_empty() != own).map(|v| (v.text.clone(), v.expr.clone())).collect::<Vec<_>>();
+    let tied = |p: &Paper| p.values.iter().map(|v| (v.text.clone(), v.expr.clone())).collect::<Vec<_>>();
+    for (what, a, b) in [("not to be a result of a computation", free(was, false), free(now, false)), ("to come from ", free(was, true), free(now, true)), ("", tied(was), tied(now))] {
+        let count = |xs: &[(String, String)], x: &(String, String)| xs.iter().filter(|y| *y == x).count();
+        for x in once(b.iter().map(|x| format!("{}\0{}", x.0, x.1))) {
+            let (n, k) = x.split_once('\0').unwrap();
+            let x = (n.to_string(), k.to_string());
+            if count(&b, &x) > count(&a, &x) {
+                out.push(if what.is_empty() { format!("the number {n} is now tied to {k}") } else { format!("the number {n} is now said {what}{k}") });
+            }
+        }
+    }
+    out.extend(story::compared(was, now));
     let (old, new) = (tex::mask(&ch(&was.text)), tex::mask(&ch(&now.text)));
     let keys = |t: &[char]| re!(r"\\\w*cite\w*\*?(?:\[[^\]]*\])*\{([^}]*)\}").all(t, 0).iter().flat_map(|m| m.s(1).split(',').map(|k| strip(k).to_string()).collect::<Vec<_>>()).collect::<BTreeSet<_>>();
     let numbers = |t: &[char]| re!(r"(?<![\w:.\-])\d+(?:\.\d+)?").all(t, 0).iter().map(|m| m.s(0)).collect::<BTreeSet<_>>();
-    for (what, a, b) in [("new citations", keys(&old), keys(&new)), ("numbers that were not in the paper", numbers(&old), numbers(&new))] {
+    for (what, a, b) in [("new citations", keys(&old), keys(&new)), ("numbers that were not in the paper", numbers(&tex::opened(was)), numbers(&tex::opened(now)))] {
         let fresh: Vec<String> = b.difference(&a).cloned().collect();
         if !fresh.is_empty() {
             out.push(format!("{what}: {}", fresh.join(", ")));

@@ -82,6 +82,14 @@ fn diag(d: &Diag) -> Json {
     obj! {"level": d.level, "code": &d.code, "msg": &d.msg, "line": d.line, "notes": words(&d.notes), "nodes": words(&d.nodes), "fix": fix}
 }
 
+fn tale(s: &Story) -> Json {
+    let at = |x: (usize, usize)| arr![x.0, x.1];
+    let beat = |b: &Beat| obj! {"ties": words(&b.ties), "text": &b.text, "line": b.line, "start": b.start, "end": b.end, "inner": at(b.inner), "tied": at(b.tied), "why": &b.why};
+    let aside = |a: &Aside| obj! {"what": &a.what, "reason": &a.reason, "line": a.line, "start": a.start, "end": a.end, "name": at(a.name)};
+    obj! {"start": s.start, "end": s.end, "line": s.line, "inner": at(s.inner), "env": &s.env, "opts": s.opts.map_or(arr![-1i64, -1i64], at), "one": s.one.as_ref().map(beat), "beats": many(&s.beats, beat), "asides": many(&s.asides, aside),
+    "agreed": &s.agreed, "on": &s.on, "seen": &s.seen, "held": &s.held}
+}
+
 pub fn paper(p: &Paper) -> Json {
     let program = |g: &Program| {
         obj! {"id": &g.id, "file": &g.file, "line": g.line, "args": words(&g.args), "reads": words(&g.reads), "makes": words(&g.makes), "out": &g.out, "timeout": g.timeout, "keep": g.keep}
@@ -125,6 +133,8 @@ pub fn paper(p: &Paper) -> Json {
         "units": units(&p.units),
         "measures": many(&p.measures, |m| obj! {"line": m.line, "name": &m.name, "path": words(&m.path), "unit": unit(&m.unit), "text": &m.text}),
         "symbols": dict(&p.symbols, unit),
+        "free": many(&p.free, |v| arr![v.line, &v.expr, &v.text, v.start as i64, v.end as i64]),
+        "story": p.story.as_ref().map(tale),
         "diags": many(&p.diags, diag),
     }
 }
@@ -151,6 +161,13 @@ pub fn check(c: &Checker) -> Json {
         let (rule, src) = &c.why[k];
         arr![&k.0, grade(&k.1), rule.as_ref().map(|r| short(r)), many(src, source)]
     };
+    let ids: Vec<String> = c.nodes.keys().cloned().collect();
+    let (small, n) = (ids.len() <= 40, ids.len());
+    let few = if small && n > 0 { crate::text::once([0, n / 2, n - 1].map(|k| ids[k].clone())) } else { vec![] };
+    let said = |x: Result<Json, String>| x.unwrap_or_else(|e| e.into());
+    let open: Vec<String> = ids.iter().step_by(3).cloned().chain(["§0", "§1", "§4"].map(String::from)).collect();
+    let maps: Vec<Json> = (1..4).map(|k| said(crate::levels::chart(c, k, &open, &|_| 0))).collect();
+    let boxes: Vec<Json> = maps.iter().filter_map(|m| if let Obj(x) = m.get("boxes") { Some(x.iter().map(|x| x.0.clone()).collect::<Vec<_>>().into()) } else { None }).collect();
     let set: Vec<String> = c.open_rebuttals.iter().cloned().collect();
     Arr(vec![
         arr!["diags", many(&c.diags, diag)],
@@ -168,5 +185,11 @@ pub fn check(c: &Checker) -> Json {
         arr!["why", many(&c.ways, why)],
         arr!["text", c.nodes.keys().map(|i| c.rests(i)).collect::<Vec<_>>()],
         arr!["overview", pairs(c.overview())],
+        arr!["story", crate::story::as_data(c, &|i| i as i64)],
+        arr!["numbers", crate::digits::listing(c)],
+        arr!["levels", maps],
+        arr!["boxes", boxes],
+        arr!["aside", few.iter().map(|x| said(crate::whatif::aside(c, x))).collect::<Vec<_>>()],
+        arr!["aside_all", if small { crate::whatif::all_aside(c) } else { arr![] }],
     ])
 }

@@ -11,6 +11,7 @@ import os
 import re
 import secrets
 import shutil
+from collections import Counter
 from typing import List, Optional, Tuple
 
 from .check import Result, check
@@ -22,7 +23,8 @@ from .parser import parse
 from .parts import PartsError, join, segments, split
 from .revise import Comparison
 from .run import place_style
-from .tex import mask
+from .story import compared
+from .tex import mask, opened
 
 
 class LibraryError(Exception):
@@ -210,16 +212,17 @@ class Library:
             write_atomic(path, json.dumps(item, ensure_ascii=False))
 
     # ---- how an ordinary paper could be marked up ----
-    def suggest(self, name: str, got: Optional[dict], source: str = "") -> None:
-        path = self.side(name, "suggestion.json")
+    def suggest(self, name: str, got: Optional[dict], source: str = "", what: str = "suggestion") -> None:
+        """what is a suggestion for marking a paper up, or a story."""
+        path = self.side(name, what + ".json")
         if got is not None:
             write_atomic(path, json.dumps(dict(got, source=source, id=secrets.token_hex(4)), ensure_ascii=False))
         elif os.path.exists(path):
             os.remove(path)
 
-    def suggestion(self, name: str) -> Optional[dict]:
+    def suggestion(self, name: str, what: str = "suggestion") -> Optional[dict]:
         try:
-            with open(self.side(name, "suggestion.json"), encoding="utf-8") as f:
+            with open(self.side(name, what + ".json"), encoding="utf-8") as f:
                 return json.load(f)
         except (OSError, ValueError):
             return None
@@ -269,12 +272,16 @@ def cautions(path: str, old: str, new: str) -> List[str]:
         before = a.get(i)
         if n.kind in ("evidence", "given", "figure", "table") and (before is None or before.kind != n.kind):
             out.append(f"{i} is new {KINDS[n.kind]}: {n.text}")
+    for what, pick in (("{} is now said not to be a result of a computation", lambda p: [(v[2], "") for v in p.free if not v[1]]), ("{} is now said to come from {}", lambda p: [(v[2], v[1]) for v in p.free if v[1]]),
+                       ("{} is now tied to {}", lambda p: [(v[2], v[1]) for v in p.values])):
+        out += [("the number " + what).format(*x) for x in (Counter(pick(now)) - Counter(pick(was)))]
+    out += compared(was, now)
     keys = lambda t: {k.strip() for m in re.findall(r"\\\w*cite\w*\*?(?:\[[^\]]*\])*\{([^}]*)\}", mask(t)) for k in m.split(",")}
     fresh = keys(new) - keys(old)
     if fresh:
         out.append(f"new citations: {', '.join(sorted(fresh))}")
-    numbers = lambda t: set(re.findall(r"(?<![\w:.\-])\d+(?:\.\d+)?", mask(t)))
-    fresh = numbers(new) - numbers(old)
+    numbers = lambda p: set(re.findall(r"(?<![\w:.\-])\d+(?:\.\d+)?", opened(p)))
+    fresh = numbers(now) - numbers(was)
     if fresh:
         out.append(f"numbers that were not in the paper: {', '.join(sorted(fresh))}")
     return out

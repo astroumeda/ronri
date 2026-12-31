@@ -19,10 +19,11 @@ pub fn find() -> Option<PathBuf> {
 pub struct Job {
     stop: AtomicBool,
     now: Mutex<(&'static str, String, Json)>,
-    pub markup: bool,
+    /// empty for a revision, "suggestion" for marking a paper up, or "story"
+    pub what: &'static str,
 }
 impl Job {
-    pub fn start(tool: &std::path::Path, prompt: String, system: &str, schema: &str, markup: bool) -> Done<Arc<Job>> {
+    pub fn start(tool: &std::path::Path, prompt: String, system: &str, schema: &str, what: &'static str) -> Done<Arc<Job>> {
         let at = system::scratch()?; // an empty folder, so that no settings of a project apply
         let mut c = Command::new(tool);
         c.args(["-p", "--safe-mode", "--tools", "", "--no-session-persistence", "--output-format", "json", "--json-schema", schema, "--system-prompt", system]);
@@ -34,7 +35,7 @@ impl Job {
             let _ = std::fs::remove_dir_all(native(&at));
             format!("the claude command could not be started: {}", system::reason(&e))
         })?;
-        let job = Arc::new(Job { stop: AtomicBool::new(false), now: Mutex::new(("running", String::new(), Json::Null)), markup });
+        let job = Arc::new(Job { stop: AtomicBool::new(false), now: Mutex::new(("running", String::new(), Json::Null)), what });
         let (mut to, out, err) = (child.stdin.take().unwrap(), child.stdout.take().unwrap(), child.stderr.take().unwrap());
         std::thread::spawn(move || to.write_all(prompt.as_bytes()));
         fn all(mut from: impl Read + Send + 'static) -> std::thread::JoinHandle<String> {
@@ -63,7 +64,10 @@ impl Job {
             data = x.iter().rev().find(|x| x.get("type").str() == Some("result")).cloned().unwrap_or(Json::Null);
         }
         let got = data.get("structured_output").clone();
-        let fits = if self.markup { matches!(got.get("items"), Json::Arr(_)) } else { got.get("text").str().is_some() };
+        let fits = match self.what {
+            "" => got.get("text").str().is_some(),
+            what => matches!(got.get(if what == "story" { "beats" } else { "items" }), Json::Arr(_)),
+        };
         if fits && data.get("is_error").empty() {
             return ("done", String::new(), got);
         }

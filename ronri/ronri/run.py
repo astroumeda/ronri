@@ -29,7 +29,7 @@ class RunError(Exception):
     pass
 
 
-OLD_STYLES = {"5bfd076735aa12f12faca6b90adb8b34436a6bf601b0dd65e376b6231615fcfb"}  # what earlier versions put next to a paper
+OLD_STYLES = {"5bfd076735aa12f12faca6b90adb8b34436a6bf601b0dd65e376b6231615fcfb", "acd7e9d5a4021d19a428bb966f48b0827dcfdde3d39769b32ba51ec5862b32ca"}  # what earlier versions put next to a paper
 
 
 def place_style(folder: str) -> None:

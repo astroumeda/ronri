@@ -5,7 +5,7 @@ cd "$(dirname "$0")"
 out="${1:-dist}"; app="$out/Ronri.app"
 version="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)"
 # no folder of the person who builds it ends up in the app
-export CARGO_ENCODED_RUSTFLAGS="--remap-path-prefix=$HOME/.cargo=/cargo"$'\x1f'"--remap-path-prefix=$(cd .. && pwd)=/ronri"
+export CARGO_ENCODED_RUSTFLAGS="--remap-path-prefix=$HOME/.cargo=/cargo"$'\x1f'"--remap-path-prefix=$(cd .. && pwd -P)=/ronri"
 cargo build --release --locked ${FEATURES:+--features "$FEATURES"}
 rm -rf "$app"; mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp target/release/Ronri "$app/Contents/MacOS/Ronri"

@@ -16,7 +16,7 @@ use crate::parser::parse;
 use crate::parts::Disk;
 use crate::text::*;
 use crate::view::view;
-use crate::{adopt, claude, code, tex};
+use crate::{adopt, claude, code, story, tex};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
@@ -318,13 +318,19 @@ impl Desk {
                 Ok(join_views(head, crate::app::review(&was, source, &path, &Folder)))
             }
             "claude" => Ok(obj! {"cli": job::find().is_some(), "connection": Json::Null}),
-            "ask" | "adopt_ask" if text(b, "how") == "cli" => {
+            "ask" | "adopt_ask" | "story_ask" if text(b, "how") == "cli" => {
                 let tool = job::find().ok_or("the claude command was not found")?;
                 let path = self.app().path(name)?;
-                let markup = what == "adopt_ask";
+                let kind = match what {
+                    "adopt_ask" => "suggestion",
+                    "story_ask" => "story",
+                    _ => "",
+                };
                 let paper = parse(&path, Some(source), &[], &Folder).ok_or("the paper cannot be read")?;
-                let (prompt, system, schema) = if markup {
+                let (prompt, system, schema) = if kind == "suggestion" {
                     adopt::asked(name, source, &paper)
+                } else if kind == "story" {
+                    (story::request(name, &check(&paper, &Folder))?, story::TASK.to_string(), story::SCHEMA.to_string())
                 } else {
                     let ask = text(b, "instruction");
                     if strip(ask).is_empty() {
@@ -334,7 +340,7 @@ impl Desk {
                     (claude::compose(&c, name, source, ask, &crate::edit::texts(b.get("focus"))), claude::GUIDE.to_string(), claude::SCHEMA.to_string())
                 };
                 let id = system::digits(16);
-                hold(&self.jobs).insert(id.clone(), job::Job::start(&tool, prompt, &system, &schema, markup)?);
+                hold(&self.jobs).insert(id.clone(), job::Job::start(&tool, prompt, &system, &schema, kind)?);
                 Ok(obj! {"job": id})
             }
             "job" => {
@@ -350,8 +356,8 @@ impl Desk {
                 hold(&self.jobs).remove(id);
                 if state == "done" {
                     let (_turn, mut app) = (hold(&self.turn), self.app());
-                    if job.markup {
-                        app.suggest(name, reply, "Claude")?;
+                    if !job.what.is_empty() {
+                        app.suggest(name, reply, "Claude", job.what)?;
                     } else {
                         app.propose(name, text(&reply, "text"), text(&reply, "summary"), "Claude")?;
                     }

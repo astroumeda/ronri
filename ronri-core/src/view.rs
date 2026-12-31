@@ -2,7 +2,7 @@
 use crate::check::{check, Checker};
 use crate::code::command;
 use crate::eval::{evaluate, in_text};
-use crate::graph::{layout, Wide};
+use crate::graph::{layout, View, Wide};
 use crate::json::Json;
 use crate::json::Json::{Arr, Null, Obj};
 use crate::model::*;
@@ -12,7 +12,7 @@ use crate::tex::{conflict, ours};
 use crate::text::*;
 use crate::truth::wording;
 use crate::value::V;
-use crate::{adopt, re};
+use crate::{adopt, digits, re, story};
 use std::collections::BTreeSet;
 use std::rc::Rc;
 
@@ -125,7 +125,7 @@ fn patterns(p: &Paper, std: bool) -> Vec<Json> {
 }
 
 /// The printed text with the computed number, at the same precision.
-fn corrected(v: &V, printed: &str) -> String {
+pub fn corrected(v: &V, printed: &str) -> String {
     let m = re!(r"[-+]?(?:\d[\d,]*\.?\d*|\.\d+)(?:[eE][-+]?\d+)?").search(printed);
     let (Some(m), Some(x)) = (m, v.num().filter(|x| !v.is_bool() && x.is_finite())) else { return String::new() };
     let places = match m.s(0).split_once('.') {
@@ -216,6 +216,15 @@ fn fixes(c: &Checker, d: &Diag, text: &[char]) -> Vec<Json> {
             let none = Obj(["judged", "by", "on", "why", "seen"].iter().map(|k| (k.to_string(), arr![])).collect());
             vec![fix("Clear the Judgement".into(), vec![set(vec![("attrs", none)])])]
         }
+        ("story", _) if p.story.is_some() => {
+            if d.msg.contains(" leaves out ") {
+                return vec![fix(format!("Add a Sentence for {id}"), vec![obj! {"op": "story_add", "ties": vec![id.to_string()]}])];
+            }
+            let beats = p.story.iter().flat_map(|s| s.beats.iter().enumerate()).map(|(k, b)| (k + 1, b));
+            let Some((k, _)) = beats.into_iter().find(|(k, b)| d.msg.contains(" is tied to nothing") && b.line == d.line && d.msg.starts_with(&format!("sentence {k} "))) else { return vec![] };
+            let ends = p.nodes.values().filter(|x| matches!(x.kind.as_str(), "question" | "claim" | "conclusion")).take(12);
+            ends.map(|x| fix(format!("It tells {}", x.id), vec![obj! {"op": "story_set", "n": k, "ties": vec![x.id.clone()]}])).collect()
+        }
         ("abstract", Some(_)) => vec![fix(format!("State {id} in the Abstract"), vec![obj! {"op": "state", "id": id}])],
         ("abstract", None) if p.abstract_.is_none() => {
             let ends = p.nodes.values().filter(|k| k.kind == "conclusion").map(|k| obj! {"op": "state", "id": &k.id}).collect();
@@ -255,38 +264,16 @@ struct Number {
     value: String,
     number: bool,
 }
-fn flat(name: &str, value: &Json, path: &[Json], out: &mut Vec<Number>) {
-    let deeper = |k: Json| [path, &[k]].concat();
-    let shown = match value {
-        Obj(xs) => return xs.iter().for_each(|(k, v)| flat(name, v, &deeper(k.into()), out)),
-        Arr(xs) if xs.len() > 12 => format!("{} values", xs.len()),
-        Arr(xs) if xs.iter().any(|x| matches!(x, Obj(_) | Arr(_))) => return xs.iter().enumerate().for_each(|(i, v)| flat(name, v, &deeper((i + 1).into()), out)),
-        Json::Num(x) => general(*x),
-        Json::Str(s) => s.clone(),
-        x => x.python(),
-    };
-    if path.is_empty() {
-        return;
-    }
-    let keys: Vec<String> = path.iter().map(|k| k.str().map_or_else(|| k.show(), |k| format!("\"{k}\""))).collect();
-    let key: Vec<String> = path.iter().map(|k| k.str().map_or_else(|| k.show(), String::from)).collect();
-    out.push(Number { expr: format!("{name}[{}]", keys.join(", ")), key: key.join(" / "), value: shown, number: matches!(value, Json::Int(_) | Json::Big(_) | Json::Num(_)) });
+/// Every single number a program reported, with the expression that refers to it.
+fn flat(name: &str, value: &Json) -> Vec<Number> {
+    let one = |(path, v): (digits::Way, &Json)| Number { expr: digits::refer(name, &path), key: path.iter().map(digits::word).collect::<Vec<_>>().join(" / "), value: digits::show(v), number: digits::is_number(v) };
+    digits::leaves(value).into_iter().map(one).collect()
 }
 
 fn program(c: &Checker, p: &Program) -> Json {
     let s = c.states.get(&p.id).unwrap();
-    let mut found = vec![];
-    if !s.values.empty() {
-        flat(&p.id, &s.values, &[], &mut found);
-    } else if let Some((head, rows)) = s.grid.as_ref().and_then(|g| g.split_first()) {
-        let mut all: crate::map::Map<Json> = crate::map::Map::new();
-        for r in rows.iter().filter(|r| !r.is_empty()) {
-            let mut row: crate::map::Map<Json> = crate::map::Map::new();
-            head.iter().skip(1).zip(&r[1..]).for_each(|(k, v)| row.set(k, v.into()));
-            all.set(&r[0], Obj(row.iter().map(|(k, v)| (k.clone(), v.clone())).collect()));
-        }
-        flat(&p.id, &Obj(all.iter().map(|(k, v)| (k.clone(), v.clone())).collect()), &[], &mut found);
-    }
+    let table = digits::as_dict(s.grid.as_ref());
+    let found = flat(&p.id, if s.values.empty() { &table } else { &s.values });
     let one = |x: &Number| {
         let mut out = vec![("expr".to_string(), Json::from(&x.expr)), ("key".into(), (&x.key).into()), ("value".into(), (&x.value).into()), ("number".into(), x.number.into())];
         if x.number {
@@ -326,7 +313,7 @@ pub fn view(path: &str, text: &str, disk: &dyn Disk) -> Json {
         let room = if more { 26 } else { 0 };
         room + if picture { 92 } else { 0 }
     };
-    let map = layout(&c, extra, 25);
+    let map = layout(&c, &View::whole(&c), extra, 25);
     let given = |n: &Node, k: &str| n.attrs.get(k).is_some_and(|x| !x.is_empty());
     let nodes = c.nodes.values().zip(&map.pos).map(|(n, &(x, y, h))| {
         let t = c.truth.get(&n.id);
@@ -379,6 +366,8 @@ pub fn view(path: &str, text: &str, disk: &dyn Disk) -> Json {
         "states": list(&paper.states, |s| obj! {"id": &s.id, "text": &s.text, "line": s.line, "abstract": s.abstract_, "title": s.title, "start": at(s.start), "end": at(s.end)}),
         "hides": if paper.full { arr![] } else { list(&paper.hides, |h| arr![at(h.start), at(h.end)]) },
         "loose": list(&paper.loose, |x| obj! {"line": x.0, "text": &x.1, "start": at(x.2), "end": at(x.3)}),
+        "story": story::as_data(&c, &|i| wide.at(i)),
+        "changed": digits::changed(&c).iter().map(|x| x.items.len()).sum::<usize>(),
         "programs": list(paper.programs.values(), |p| program(&c, p)),
         "attacks": list(&paper.attacks, |a| obj! {"src": &a.src, "dst": &a.dst, "line": a.line}),
         "patterns": shapes,

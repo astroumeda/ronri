@@ -13,6 +13,7 @@ The value is true, false or unknown. If the support of a claim is false, the cla
 from __future__ import annotations
 
 import hashlib
+import re
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Set
 
@@ -35,9 +36,20 @@ class Truth:
     grounds: Dict[str, Set[str]] = field(default_factory=dict)  # what it finally rests on
 
 
+VAL = re.compile(r"\\val\s*\{[^{}]*\}\s*\{([^{}]*)\}")
+
+
 def wording(n: Node) -> str:
-    """A judgement is about these words. If they change, it no longer counts."""
-    return hashlib.sha256(" ".join((n.body or n.text).split()).encode("utf-8")).hexdigest()[:8]
+    """A judgement is about these words. If they change, it no longer counts. What a number is tied to is no word of it."""
+    return digest(VAL.sub(r"\1", n.body or n.text))
+
+
+def digest(text: str) -> str:
+    return hashlib.sha256(" ".join(text.split()).encode("utf-8")).hexdigest()[:8]
+
+
+def unchanged(n: Node, seen: str) -> bool:
+    return seen in (wording(n), digest(n.body or n.text))  # older marks took the text as it is written
 
 
 def one(n: Node, key: str) -> str:
@@ -67,9 +79,12 @@ class Verdicts:
                 self.vague[source] = unit
                 self.warn("unit", f"{source} has no unit, but stands next to {unit}", line, [f"say it:  unit {source}: {unit}   (or 1, if it is a plain number)"], nodes)
 
+    def outputs(self) -> dict:
+        return states(self.paper)
+
     def look(self) -> None:
         p = self.paper
-        self.states = states(p)
+        self.states = self.outputs()
         self.env = Env(p.tables)
         self.env.paper = p
         for i, s in self.states.items():
@@ -186,7 +201,7 @@ class Verdicts:
         who, seen = one(n, "by"), one(n, "seen")
         if not who:
             self.warn("judgement", f"nobody is named for the judgement on {n.id}", n.line, ["add by={name}"], [n.id])
-        if seen and seen != wording(n):
+        if seen and not unchanged(n, seen):
             self.warn("judgement", f"the wording of {n.id} has changed since {who or 'somebody'} judged it, so the judgement no longer counts", n.line, ["judge it again"], [n.id])
             return Truth("unknown", "judged", "judged before its wording changed")
         note = f"judged {said}" + (f" by {who}" if who else "") + (f" on {one(n, 'on')}" if one(n, "on") else "") + (f": {one(n, 'why')}" if one(n, "why") else "")
@@ -198,7 +213,7 @@ class Verdicts:
         said, who = one(n, "judged").lower(), one(n, "by") or "somebody"
         if said not in ("true", "false", "unsure"):
             return "nobody"
-        if one(n, "seen") not in ("", wording(n)):
+        if one(n, "seen") and not unchanged(n, one(n, "seen")):
             return f"{who}, before its wording changed"
         return who if said == "true" else f"{who}, as {said}"
 

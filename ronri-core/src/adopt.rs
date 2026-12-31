@@ -45,7 +45,7 @@ fn text<'a>(x: &'a Json, k: &str) -> &'a str {
 /// Where no statement can begin or end: formulas, floats, headings, what is marked already.
 fn blocked(clean: &[char]) -> Vec<Span> {
     let whole = |m: &crate::re::M| (m.start(), m.end());
-    let mut out: Vec<Span> = re!(r"\\begin\s*\{(figure|table|wrapfigure|wraptable|sidewaysfigure|sidewaystable|longtable|tabular\w?|equation|align|gather|multline|eqnarray|alignat|flalign|logic|verbatim|lstlisting|minted|thebibliography|abstract|hidden|tikzpicture|algorithm|algorithmic)(\*?)\}[\s\S]*?\\end\s*\{\1\2\}|(?<!\\)\\\[[\s\S]*?(?<!\\)\\\]|(?<!\\)\$\$[\s\S]*?\$\$").all(clean, 0).iter().map(whole).collect();
+    let mut out: Vec<Span> = re!(r"\\begin\s*\{(figure|table|wrapfigure|wraptable|sidewaysfigure|sidewaystable|longtable|tabular\w?|equation|align|gather|multline|eqnarray|alignat|flalign|logic|ronristory|story|verbatim|lstlisting|minted|thebibliography|abstract|hidden|tikzpicture|algorithm|algorithmic)(\*?)\}[\s\S]*?\\end\s*\{\1\2\}|(?<!\\)\\\[[\s\S]*?(?<!\\)\\\]|(?<!\\)\$\$[\s\S]*?\$\$").all(clean, 0).iter().map(whole).collect();
     out.extend(re!(&format!(r"\\begin\s*\{{({})\}}[\s\S]*?\\end\s*\{{\1\}}", own())).all(clean, 0).iter().map(whole));
     for m in re!(r"\\(?:chapter|section|subsection|subsubsection|paragraph|subparagraph|title|author|date|thanks|footnote|caption|abstract|keywords|affiliation|address|email|institute)\*?\s*(?:\[[^\]]*\]\s*)?(?=\{)").all(clean, 0) {
         out.push((m.start(), group(clean, m.end(), '{', '}').unwrap_or(m.end())));
