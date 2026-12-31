@@ -38,6 +38,8 @@ pub async fn tested(app: AppHandle, what: String, arg: String) -> Result<String,
             .map_err(|e| e.to_string())?;
             return Ok(format!("{more} {}", got.recv().unwrap_or_default()));
         }
+        // the last link of a page
+        "link" => drop(app.get_webview_window(&arg).map(|w| w.eval("[...document.querySelectorAll('a[href]')].pop().click()"))),
         "close" => drop(super::main_window(&app).map(|w| w.close())),
         "folder" => super::after_saving(&app, super::Then::Folder(ronri_core::desk::inner(std::path::Path::new(&arg)))),
         "windows" => return Ok(app.webview_windows().values().map(|w| format!("{}|{}|{}", w.label(), w.title().unwrap_or_default(), w.url().map_or(String::new(), |u| u.to_string()))).collect::<Vec<_>>().join("\n")),

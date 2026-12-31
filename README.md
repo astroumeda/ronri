@@ -99,8 +99,8 @@ Tables are read from `tabular`, `tabularx`, `tabulary` and `longtable`, but not 
 | [`ronri-core`](ronri-core) | the same in Rust, also for the browser |
 | [`ronri-app`](ronri-app) | the app for the Mac and Windows |
 
-There is no app to download yet; [ronri-app](ronri-app/README.md) says how to build it. GitHub builds and tests the one for Windows at every push, but no person has used it on a PC yet.
+There is no release of the app yet; [ronri-app](ronri-app/README.md) says how to build it, and where to find the latest one for Windows. GitHub builds and tests that one at every push, but no person has used it on a PC yet.
 
 ## Licence
 
-[MIT](LICENSE). The apps also contain packages of others, under their own licences.
+[MIT](LICENSE). The app in `ronri-app` also contains packages of others, under [their own licences](ronri-app/licences.txt).

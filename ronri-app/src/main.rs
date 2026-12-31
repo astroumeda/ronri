@@ -182,12 +182,19 @@ fn own(url: &tauri::Url) -> bool {
 fn window<'a>(app: &'a AppHandle, label: &str, page: &str, title: &str) -> WebviewWindowBuilder<'a, tauri::Wry, AppHandle> {
     WebviewWindowBuilder::new(app, label, WebviewUrl::App(page.into())).title(title).incognito(true).disable_drag_drop_handler().background_throttling(BackgroundThrottlingPolicy::Disabled).on_navigation(own).on_new_window(|_, _| NewWindowResponse::Deny)
 }
-fn tutorial(app: &AppHandle) -> tauri::Result<()> {
-    if let Some(w) = app.get_webview_window("tutorial") {
+fn beside(app: &AppHandle, label: &str, page: &str, title: &str) -> tauri::Result<()> {
+    if let Some(w) = app.get_webview_window(label) {
         let _ = w.unminimize();
         return w.set_focus();
     }
-    window(app, "tutorial", "tutorial/index.html", "Ronri Tutorial").inner_size(920.0, 820.0).build().map(|_| ())
+    window(app, label, page, title).inner_size(920.0, 820.0).build().map(|_| ())
+}
+fn tutorial(app: &AppHandle) -> tauri::Result<()> {
+    beside(app, "tutorial", "tutorial/index.html", "Ronri Tutorial")
+}
+#[cfg(any(target_os = "macos", feature = "selftest"))]
+fn licences(app: &AppHandle) -> tauri::Result<()> {
+    beside(app, "licences", "licences.html", "Licences")
 }
 fn first(app: &AppHandle, note: Option<String>) -> tauri::Result<()> {
     let was = remembered();

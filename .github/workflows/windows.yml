@@ -26,15 +26,19 @@ jobs:
             ~/.cargo/registry
             ronri-app/target
           key: app-${{ hashFiles('ronri-app/Cargo.lock', 'ronri-app/Cargo.toml') }}
+      - name: The licence texts are those of this app
+        run: python tools\licences.py --check
+        working-directory: ronri-app
       - run: cargo build --release --locked
         working-directory: ronri-app
-      # Only while the repository is private. In a public one anybody could download the app,
-      # and it does not yet carry the licence texts of the packages it is made of.
-      - if: github.event.repository.private
-        uses: actions/upload-artifact@v5
+      # Anybody who is signed in to GitHub can download it. The licence texts of what it is made of are in it, and beside it.
+      - uses: actions/upload-artifact@v5
         with:
           name: Ronri-Windows
-          path: ronri-app/target/release/Ronri.exe
+          path: |
+            ronri-app/target/release/Ronri.exe
+            ronri-app/licences.txt
+          if-no-files-found: error
           retention-days: 14
   test:
     runs-on: windows-latest

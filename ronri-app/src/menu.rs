@@ -6,7 +6,7 @@ use tauri::AppHandle;
 use tauri::Wry;
 
 #[cfg(target_os = "macos")]
-const VIEWS: [(&str, &str); 6] = [("map", "Map"), ("pdf", "PDF"), ("code", "Programs"), ("check", "Problems"), ("claude", "Claude"), ("versions", "Versions")];
+const VIEWS: [(&str, &str); 7] = [("map", "Map"), ("pdf", "PDF"), ("code", "Programs"), ("numbers", "Numbers"), ("check", "Problems"), ("claude", "Claude"), ("versions", "Versions")];
 
 #[cfg(target_os = "macos")]
 pub fn make(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
@@ -24,7 +24,7 @@ pub fn make(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
     let view = view.separator().item(&item("in", "Zoom In", "Cmd+Plus")?).item(&item("out", "Zoom Out", "Cmd+-")?).item(&item("fit", "Zoom to Fit", "Cmd+0")?).separator().item(&item("across", "Switch Between Map and PDF", "Cmd+J")?).item(&item("related", "Only Related Paths, or Everything", "")?).item(&item("legend", "Show Legend", "")?).separator().fullscreen().build()?;
     let paper = SubmenuBuilder::new(app, "Paper").item(&item("run", "Run", "Cmd+R")?).item(&item("stop", "Stop", "Cmd+.")?).separator().item(&item("full", "Show Hidden Parts in PDF", "")?).item(&item("draft", "Typeset Despite Errors", "")?).separator().item(&item("hide", "Hide in Paper, or Show Again", "Cmd+Shift+H")?).build()?;
     let window = SubmenuBuilder::new(app, "Window").minimize().maximize().separator().bring_all_to_front().build()?;
-    let help = SubmenuBuilder::new(app, "Help").item(&item("tutorial", "Ronri Tutorial", "")?).build()?;
+    let help = SubmenuBuilder::new(app, "Help").item(&item("tutorial", "Ronri Tutorial", "")?).item(&item("licences", "Licences", "")?).build()?;
     window.set_as_windows_menu_for_nsapp()?;
     help.set_as_help_menu_for_nsapp()?;
     Menu::with_items(app, &[&ronri, &file, &edit, &view, &paper, &window, &help])
@@ -40,6 +40,7 @@ pub fn chosen(app: &AppHandle, id: &str) {
             let _ = std::process::Command::new(tool).arg(root).spawn();
         }
         "tutorial" => drop(super::tutorial(app)),
+        "licences" => drop(super::licences(app)),
         _ => {
             // the names above, and nothing that a person typed
             let (what, arg) = id.split_once(':').unwrap_or((id, ""));

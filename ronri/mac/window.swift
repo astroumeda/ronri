@@ -41,7 +41,7 @@ final class Shell: NSObject, NSToolbarDelegate, NSOutlineViewDataSource, NSOutli
     var rows: [Row] = [], closed = Set<String>(), updating = false
     var kinds: [(kind: String, name: String, image: NSImage)] = []
     let insertMenu = NSMenu(title: "Insert"), insertButton = NSMenu()
-    var ids: [String] = ["map", "pdf", "code", "check", "claude", "versions"], names = ["Map", "PDF", "Programs", "Problems", "Claude", "Versions"]
+    var ids: [String] = ["map", "pdf", "code", "numbers", "check", "claude", "versions"], names = ["Map", "PDF", "Programs", "Numbers", "Problems", "Claude", "Versions"]
     let colors: [String: NSColor] = ["question": .systemPurple, "given": .systemGray, "assume": .systemOrange, "evidence": .systemTeal, "figure": .systemTeal, "table": .systemTeal, "equation": .systemGray, "code": .systemBrown, "claim": .systemIndigo, "hypothesis": .systemCyan, "rebuttal": .systemPink, "conclusion": .labelColor]
 
     var onPaper: Bool { state["screen"] as? String == "paper" }

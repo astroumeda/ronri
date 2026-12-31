@@ -1,6 +1,7 @@
 """The app server, requests to Claude, proposals and MCP."""
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -217,6 +218,19 @@ class Mcp(Base):
         self.assertEqual({x["result"]["resultType"] for x in out[:3]}, {"complete"})
         self.assertIn("p.tex", out[2]["result"]["content"][0]["text"])
         self.assertEqual((out[3]["error"]["code"], out[4]["error"]["code"]), (-32022, -32700))
+
+
+class Menus(unittest.TestCase):
+    def test_the_apps_name_the_same_views_as_the_page(self):
+        here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        read = lambda *p: open(os.path.join(here, *p), encoding="utf-8").read()
+        views = re.findall(r"(\w+): '(\w+)'", re.search(r"const VIEWS = \{(.*?)\}", read("ronri", "web", "app.js"))[1])
+        self.assertGreater(len(views), 6)
+        ids, names = re.search(r'var ids: \[String\] = \[(.*?)\], names = \[(.*?)\]', read("mac", "window.swift")).groups()
+        self.assertEqual(list(zip(re.findall(r'"(\w+)"', ids), re.findall(r'"(\w+)"', names))), views)
+        rust = os.path.join("..", "ronri-app", "src", "menu.rs")
+        if os.path.exists(os.path.join(here, rust)):
+            self.assertEqual(re.findall(r'\("(\w+)", "(\w+)"\)', re.search(r"const VIEWS.*", read(rust))[0]), views)
 
 
 class Connect(Base):

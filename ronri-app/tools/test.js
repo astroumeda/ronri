@@ -59,6 +59,9 @@
       for (let i = 0; i < 20; i++) { const a = performance.now(); await api('analyze', {name: S.name, text: S.text + `% ${i}\n`}); times.push(performance.now() - a); } times.sort((a, b) => a - b); await say('one check', times[10] < 60, `${times[10].toFixed(1)} ms`);
       const deep = await api('analyze', {name: S.name, text: S.text.replace('\\end{document}', '\\begin{logic}\nassert ' + '('.repeat(200000) + '\n\\end{logic}\n\\end{document}')}).then(() => 'answered', e => e.message); await say('endless brackets', !!deep && !!(await api('list')).files, deep);
       await t('menu', 'tutorial'); await until(async () => (await t('windows')).includes('tutorial|'), 8000); await nap(1200); await t('picture', 'tutorial tutorial'); await say('tutorial window', (await t('windows')).includes('tutorial/index.html'), await t('windows'));
+      await t('link', 'tutorial'); await say('the tutorial leads to the licences', !!await until(async () => (await t('windows')).split('\n').some(x => x.startsWith('tutorial|') && x.includes('/licences.html')), 8000), await t('windows')); await nap(1000); await t('picture', 'tutorial licences');
+      await t('menu', 'licences'); await say('licences window', !!await until(async () => (await t('windows')).includes('licences.html'), 8000));
+      await t('menu', 'view:numbers'); await say('numbers in the menu', !!await until(() => S.tab === 'numbers', 3000));
       // nothing leads out
       const before = location.href; try { location.href = 'https://example.com/'; } catch {} await nap(700); await say('stays on its page', location.href === before);
       await say('opens no window', !window.open('https://example.com/')); await say('no connection out', await fetch('https://example.com/').then(() => false, () => true));
