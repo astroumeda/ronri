@@ -91,7 +91,7 @@ Tables are read from `tabular`, `tabularx`, `tabulary` and `longtable`, but not 
 ## More
 
 - [Everything it does](ronri/README.md), and the [full notation](ronri/ronri/guide.md)
-- The [tutorial](https://astroumeda.github.io/ronri/tutorial/) with pictures, and an [earlier one in Japanese](https://astroumeda.github.io/ronri/tutorial/ja/), without the chapters 13 to 15
+- The [tutorial](https://astroumeda.github.io/ronri/tutorial/) with pictures, and an [earlier one in Japanese](https://astroumeda.github.io/ronri/tutorial/ja/), without the chapters 13 to 16
 
 | Folder | |
 |---|---|

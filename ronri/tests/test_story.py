@@ -168,29 +168,29 @@ class Told(Case):
         self.look(tell(opts="[one={Sleep matters.}]"))
         ed, d = Editor("p.tex", self.text), story.as_data(self.r)
         self.assertEqual(d["status"], "draft")
-        ed.apply(dict(op="story_agree", by=" N.  Umeda ", on="2026-12-31", seen=d["seen"], held=d["held"]))
+        ed.apply(dict(op="story_agree", by=" H.  Umeda ", on="2026-12-31", seen=d["seen"], held=d["held"]))
         state = lambda t: story.status(t, parse("p.tex", t).story)
         said = lambda t: [x.msg for x in check(parse("p.tex", t)).diags if x.code == "story"]
-        self.assertEqual((state(ed.text), said(ed.text), ed.paper.story.agreed), ("agreed", [], "N. Umeda"))
+        self.assertEqual((state(ed.text), said(ed.text), ed.paper.story.agreed), ("agreed", [], "H. Umeda"))
         for old, new, what in [("Recall fell.}", "Recall fell a lot.}", "sentence 2"), ("\\beat{C1}", "\\beat{E1}", "sentence 2"), ("Sleep matters.", "Sleep is good.", "the one sentence"), ("Only how", "Merely how", "what is set aside"),
                                ("  \\beat{K2}{Attention stays as it is.}\n", "", "a sentence was taken out")]:
             now = ed.text.replace(old, new, 1)
             self.assertEqual(state(now), "changed", what)
-            self.assertIn(f"the story has changed since N. Umeda agreed to it ({what}), so that no longer counts", said(now))
+            self.assertIn(f"the story has changed since H. Umeda agreed to it ({what}), so that no longer counts", said(now))
         for same in [ed.text.replace("Recall fell.}", "Recall\n    fell.}", 1), ed.text.replace("  \\beat{C1}", "  % why not\n  \\beat{ C1 }")]:
             self.assertEqual((state(same), said(same)), ("agreed", []))
         ed.apply(dict(op="rename", id="C1", name="C9"))
         self.assertEqual((state(ed.text), said(ed.text)), ("agreed", []))
         ed.apply(dict(op="set_node", id="C9", body="Recall fell after one night."))
         r = check(parse("p.tex", ed.text))
-        self.assertEqual((r.tale.notes[2], [x.msg for x in r.diags if x.code == "story"]), (["the wording of C9 has changed since N. Umeda agreed"], []))
+        self.assertEqual((r.tale.notes[2], [x.msg for x in r.diags if x.code == "story"]), (["the wording of C9 has changed since H. Umeda agreed"], []))
         ed.apply(dict(op="story_agree"))
         self.assertEqual((state(ed.text), ed.paper.story.one.text), ("draft", "Sleep matters."))
 
     def test_a_name_alone_is_no_agreement(self):
-        self.assertEqual(self.look(tell(opts="[agreed={N. Umeda}]")), ["N. Umeda is named as having agreed to the story, but nothing says to which wording, so it counts as a draft"])
+        self.assertEqual(self.look(tell(opts="[agreed={H. Umeda}]")), ["H. Umeda is named as having agreed to the story, but nothing says to which wording, so it counts as a draft"])
         self.assertEqual(story.as_data(self.r)["status"], "draft")
-        self.look(tell(opts="[agreed={N. Umeda}, seen={- 1 2 3 4 5 6}]"))
+        self.look(tell(opts="[agreed={H. Umeda}, seen={- 1 2 3 4 5 6}]"))
         self.assertEqual(story.as_data(self.r)["status"], "changed")
 
     # ---- mistakes ----
@@ -303,7 +303,7 @@ class Told(Case):
         self.assertEqual(said(PAPER.replace("STORY", "")), ["the story is taken out"])
         self.assertEqual(said(old.replace("\\beat{C1}{Recall fell.}", "\\beat[why={So.}]{K1}{Recall fell.}")), ['"Recall fell." in the story was tied to C1 and is now tied to K1', '"Recall fell." in the story is now excused: So.'])
         self.assertEqual(said(old.replace("{Recall fell.}", "{Recall rose.}")), ["the story no longer says: Recall fell.", "the story now says: Recall rose. (tied to C1)"])
-        self.assertEqual(said(old.replace("\\begin{story}", "\\begin{story}[agreed={N. Umeda}, seen={- a b}]")), ["the story is marked as agreed by N. Umeda. Only that person can say so"])
+        self.assertEqual(said(old.replace("\\begin{story}", "\\begin{story}[agreed={H. Umeda}, seen={- a b}]")), ["the story is marked as agreed by H. Umeda. Only that person can say so"])
         self.assertEqual(said(old.replace(ASIDE, ASIDE + "\\aside{K2}{Minor.}\n")), ["the story now sets aside K2: Minor."])
 
     @unittest.skipUnless(shutil.which("pdflatex") or os.path.exists("/Library/TeX/texbin/pdflatex"), "needs LaTeX")
