@@ -322,7 +322,7 @@ Copyright: 2016 The Fuchsia Authors
 
 Copyright: The Rust Project Developers (see https://thanks.rust-lang.org)
 
-It is made with these packages, not all of which are in the app:
+It is made with these packages, not all of which are in the program:
 
 cc-1.2.0  MIT OR Apache-2.0
 cfg-if-1.0.4  MIT OR Apache-2.0

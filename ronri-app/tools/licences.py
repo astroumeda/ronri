@@ -1,4 +1,5 @@
-"""Collects the licence texts of everything that ends up in the app, into licences.txt.
+"""Collects the licence texts of everything that ends up in the app, into licences.txt,
+and of what ends up in the page for the browser, into ../ronri-core/web/licences.txt.
 
     python3 tools/licences.py            after a change of Cargo.lock or of the version of Rust
     python3 tools/licences.py --check    only says whether licences.txt names what the app is made of now
@@ -8,6 +9,7 @@ The folder licences/ has the texts that a package forgot to bring along, from th
 import html, json, os, re, subprocess, sys
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(HERE, "licences.txt")
+WEB = os.path.join(HERE, "..", "ronri-core", "web", "licences.txt")
 TARGETS = {"x86_64-pc-windows-msvc": "Windows", "aarch64-apple-darwin": "Mac"}
 NAME = re.compile(r"(?i)(licen[sc]e|copying|copyright|notice|unlicense)")
 LINE = "=" * 78
@@ -71,8 +73,9 @@ def library():
     return own, out
 
 
-def make():
-    all_, same, order = packages(), {}, []
+def make(app=True):
+    """The core depends on no package, so in the browser there is only the standard library."""
+    all_, same, order = packages() if app else {}, {}, []
 
     def add(who, text):
         key = re.sub(r"\W+", "", text).lower()
@@ -81,15 +84,20 @@ def make():
         if who not in same[key][1]:
             same[key][1].append(who)
     rust = run("rustc", "--version").split()[1]
-    out = ["Ronri", "", read(HERE, "..", "LICENSE").strip(), "", LINE, "", "The app also contains the packages below, unchanged, each under its own licence. Their texts follow.",
+    out = ["Ronri", "", read(HERE, "..", "LICENSE").strip(), "", LINE, ""]
+    out += [] if not app else ["The app also contains the packages below, unchanged, each under its own licence. Their texts follow.",
            "The source of each is at https://crates.io/crates/NAME/VERSION, also of those under the Mozilla Public License (MPL-2.0).", ""]
     for (name, version), (p, systems) in all_.items():
         out.append(f"{name} {version}  {p['license']}" + ("" if len(systems) == 2 else f"  ({systems[0]} only)"))
         for _, text in texts(p, all_):
             add(f"{name} {version}", text)
-    add("Microsoft Edge WebView2 Loader (Windows only)", read(HERE, "licences", "WebView2Loader.txt"))
+    if app:
+        add("Microsoft Edge WebView2 Loader (Windows only)", read(HERE, "licences", "WebView2Loader.txt"))
+        out += ["Microsoft Edge WebView2 Loader  BSD-3-Clause  (Windows only)", "", LINE, ""]
+    else:
+        out += ["The checker of this page is a program in Rust. The only work of others in it is the standard library of Rust. The texts of its licences follow.", ""]
     own, parts = library()
-    out += ["Microsoft Edge WebView2 Loader  BSD-3-Clause  (Windows only)", "", LINE, "", f"The standard library of Rust {rust}", "", own, "", "It is made with these packages, not all of which are in the app:", ""]
+    out += [f"The standard library of Rust {rust}", "", own, "", "It is made with these packages, not all of which are in the program:", ""]
     for name in ("MIT", "Apache-2.0", "Unicode-3.0", "BSD-2-Clause"):
         add("The standard library of Rust", standard(name))
     for name, licence, notes in parts:
@@ -108,7 +116,8 @@ if __name__ == "__main__":
         wrong = [f"{n} {v}" for n, v in packages() if f"\n{n} {v}  " not in now]
         listed = now.split("(MPL-2.0).\n\n")[1].split("\n\n")[0].count("\n")
         wrong += ["what is not used any more"] * (listed != len(packages())) + ["another version of Rust"] * (f"library of Rust {run('rustc', '--version').split()[1]}\n" not in now)
+        wrong += ["another version of Rust, in the page for the browser"] * (f"library of Rust {run('rustc', '--version').split()[1]}\n" not in read(WEB))
         sys.exit("licences.txt is not of this app: " + ", ".join(wrong) + ". Run tools/licences.py" if wrong else 0)
-    text = make()
-    open(OUT, "w", encoding="utf-8", newline="\n").write(text)
-    print(f"{len(text) // 1024} KB")
+    for file, text in ((OUT, make()), (WEB, make(app=False))):
+        open(file, "w", encoding="utf-8", newline="\n").write(text)
+        print(f"{os.path.relpath(file, HERE)}: {len(text) // 1024} KB")

@@ -9,6 +9,8 @@
     if (!sessionStorage.phase) {
       sessionStorage.phase = '1';
       await say('start page', !!await until(() => $('#home').textContent.includes('No Papers')), $('#bar').textContent); await t('picture', 'main home');
+      const cards = [...document.querySelectorAll('#home .more .card')], reach = b => { const q = b.getBoundingClientRect(), e = document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2); return q.width > 30 && b.contains(e); };
+      await say('start page is laid out', cards.length >= 3 && cards.every(c => c.offsetWidth > 250 && c.offsetHeight > 30 && c.querySelector('p').offsetHeight > 8 && reach(c.querySelector('button'))), cards.map(c => `${c.offsetWidth}x${c.offsetHeight}`).join());
       await press('Add Examples'); await say('examples', !!await until(() => $('#home').textContent.includes('sleep.tex')));
       await press('sleep.tex'); await say('paper opens', !!await until(() => S.name === 'sleep.tex' && document.querySelectorAll('.node').length > 5), S.v.errors + ' errors');
       await say('picture of a PDF figure', !!await until(() => [...document.querySelectorAll('#map img')].some(i => i.naturalWidth > 100), 15000)); await t('picture', 'main map');
